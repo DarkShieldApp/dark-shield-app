@@ -1,0 +1,1554 @@
+openapi: 3.1.0
+info:
+  title: API de Dark-Shield
+  version: 1.0.0
+  description: Contratos HTTP de la aplicación para consulta pública, colaboración y administración.
+  license:
+    name: Apache 2.0
+    url: https://github.com/DarkShieldApp/dark-shield-app/blob/main/LICENSE
+servers:
+  - url: /
+    description: Origen de la aplicación
+security:
+  - bearerAuth: []
+paths:
+  /api/auth/sign-in:
+    post:
+      operationId: signIn
+      summary: Acceder por nombre de usuario
+      description: Acceso por nombre de usuario para una cuenta activa con correo confirmado. El cuerpo JSON admite hasta 4096 bytes. El acceso por correo se realiza directamente con Supabase Auth.
+      responses:
+        '200':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - accessToken
+                  - refreshToken
+                properties:
+                  accessToken:
+                    type: string
+                  refreshToken:
+                    type: string
+        '400':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: INVALID_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: INVALID_CREDENTIALS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: SERVICE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - username
+                - password
+              properties:
+                username:
+                  type: string
+                  description: El servidor recorta espacios, elimina un prefijo @ y convierte a minúsculas. El nombre normalizado tiene de 3 a 30 letras ASCII, dígitos o guiones bajos.
+                  examples: [luna_20]
+                password:
+                  type: string
+                  minLength: 1
+                  maxLength: 1024
+  /api/me/profile:
+    get:
+      operationId: getProfile
+      summary: Consultar mi perfil
+      description: Requiere un perfil activo.
+      responses:
+        '200':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '401':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: SERVICE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/me/permissions:
+    get:
+      operationId: getPermissions
+      summary: Consultar mis permisos efectivos
+      description: Incorpora la confianza vigente y la política de valoraciones.
+      responses:
+        '200':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Permissions'
+        '401':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: SERVICE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/reports:
+    get:
+      operationId: searchReports
+      summary: Consultar reportes por página o dominio
+      description: Consulta pública ordenada por fecha e identificador descendentes. Conserva el mismo alcance y objetivo al continuar con nextCursor. Un fallo de los agregados devuelve credibilidad nula para los reportes afectados.
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                  - nextCursor
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ReportSummary'
+                  nextCursor:
+                    type:
+                      - string
+                      - 'null'
+        '400':
+          description: >-
+            MISSING_QUERY_TARGET, INVALID_QUERY_TARGET, INVALID_TARGET_URL, INVALID_TARGET_DOMAIN,
+            INVALID_QUERY_SCOPE, INVALID_QUERY_LIMIT, INVALID_QUERY_CURSOR o INVALID_QUERY.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: QUERY_FAILED o INTERNAL_ERROR.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: SERVICE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+        - name: scope
+          in: query
+          required: true
+          schema:
+            type: string
+            enum:
+              - page
+              - domain
+        - name: target
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 2048
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+      security: []
+    post:
+      operationId: createReport
+      summary: Registrar un reporte
+      description: >-
+        Requiere reports.create. El servidor obtiene el autor de la sesión y descarta la consulta y
+        el fragmento de la URL.
+      responses:
+        '201':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - report
+                properties:
+                  report:
+                    type: object
+                    required:
+                      - id
+                      - createdAt
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      createdAt:
+                        type: string
+                        format: date-time
+        '400':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: INVALID_JSON, INVALID_PAYLOAD, INVALID_FIELD_TYPE o VALIDATION_ERROR.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: REPORT_PERSISTENCE_FAILED o INTERNAL_ERROR.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: SERVICE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportInput'
+  /api/reports/{reportId}/evidences/uploads:
+    post:
+      operationId: requestUploads
+      summary: Solicitar una subida firmada
+      description: Requiere evidences.add. Hasta cinco imágenes por usuario y reporte.
+      responses:
+        '201':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - uploads
+                properties:
+                  uploads:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - uploadId
+                        - path
+                        - token
+                        - signedUrl
+                      properties:
+                        uploadId:
+                          type: string
+                          format: uuid
+                        path:
+                          type: string
+                        token:
+                          type: string
+                        signedUrl:
+                          type: string
+                          format: uri
+        '400':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: INVALID_REQUEST o EVIDENCE_REJECTED.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: FORBIDDEN_INACTIVE_PROFILE o FORBIDDEN_MISSING_PERMISSION.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: REPORT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: >-
+            PROFILE_LOOKUP_FAILED, PERMISSION_LOOKUP_FAILED, REPORT_LOOKUP_FAILED,
+            EVIDENCE_PERSISTENCE_FAILED, EVIDENCE_STORAGE_FAILED o INTERNAL_ERROR.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: SERVICE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+        - name: reportId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - files
+              properties:
+                files:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - name
+                      - type
+                      - size
+                    properties:
+                      name:
+                        type: string
+                        minLength: 1
+                        description: Nombre normalizado a NFC, de hasta 255 puntos de código Unicode.
+                        maxLength: 255
+                      type:
+                        type: string
+                        enum:
+                          - image/png
+                          - image/jpeg
+                          - image/webp
+                      size:
+                        type: integer
+                        minimum: 1
+                        maximum: 10485760
+                  minItems: 1
+                  maxItems: 5
+  /api/reports/{reportId}/evidences:
+    post:
+      operationId: confirmEvidence
+      summary: Confirmar una imagen
+      description: >-
+        Requiere evidences.add. El servidor verifica los bytes y recodifica la imagen antes de
+        publicarla.
+      responses:
+        '201':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - evidence
+                properties:
+                  evidence:
+                    $ref: '#/components/schemas/Evidence'
+        '400':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: INVALID_REQUEST, EVIDENCE_UPLOAD_MISSING o EVIDENCE_REJECTED.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: FORBIDDEN_INACTIVE_PROFILE o FORBIDDEN_MISSING_PERMISSION.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: REPORT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: EVIDENCE_DUPLICATE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: >-
+            PROFILE_LOOKUP_FAILED, PERMISSION_LOOKUP_FAILED, REPORT_LOOKUP_FAILED,
+            EVIDENCE_PERSISTENCE_FAILED, EVIDENCE_STORAGE_FAILED o INTERNAL_ERROR.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: SERVICE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+        - name: reportId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - uploadId
+                - originalName
+              properties:
+                uploadId:
+                  type: string
+                  format: uuid
+                originalName:
+                  type: string
+                  minLength: 1
+                  description: Nombre normalizado a NFC, de hasta 255 puntos de código Unicode.
+                  maxLength: 255
+    get:
+      operationId: listEvidence
+      summary: Consultar evidencias legibles
+      description: >-
+        Sesión válida. La visibilidad depende de la moderación y de la autoría. Los enlaces caducan
+        en 120 segundos.
+      responses:
+        '200':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                  - nextCursor
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/EvidenceLink'
+                  nextCursor:
+                    type:
+                      - string
+                      - 'null'
+        '400':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: INVALID_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: REPORT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: >-
+            REPORT_LOOKUP_FAILED, EVIDENCE_PERSISTENCE_FAILED, EVIDENCE_STORAGE_FAILED
+            o INTERNAL_ERROR.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: SERVICE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+        - name: reportId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+  /api/reports/{reportId}/assessments:
+    post:
+      operationId: assessReport
+      summary: Valorar un reporte
+      description: Requiere assessments.submit, confianza igual o superior al mínimo de PostgreSQL y un reporte ajeno. Cada envío válido genera un recibo incluso si repite la acción. Un conflicto de revisión de la política exige volver a comprobar la elegibilidad.
+      responses:
+        '201':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - id
+                  - reportId
+                  - action
+                  - createdAt
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  reportId:
+                    type: string
+                    format: uuid
+                  action:
+                    $ref: '#/components/schemas/Action'
+                  createdAt:
+                    type: string
+                    format: date-time
+        '400':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: INVALID_INPUT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: FORBIDDEN u OWN_REPORT.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: REPORT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: ASSESSMENT_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: POLICY_UNAVAILABLE o SERVICE_UNAVAILABLE.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+        - name: reportId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - action
+              properties:
+                action:
+                  $ref: '#/components/schemas/Action'
+  /api/admin/users:
+    get:
+      operationId: listUsers
+      summary: Consultar cuentas
+      description: Requiere users.read. Incluye perfiles activos e inactivos en orden ascendente de UUID. El cursor continúa después del último identificador de la página.
+      responses:
+        '200':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                  - nextCursor
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - id
+                        - username
+                        - roleCode
+                        - isActive
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        username:
+                          type:
+                            - string
+                            - 'null'
+                        roleCode:
+                          $ref: '#/components/schemas/Role'
+                        isActive:
+                          type: boolean
+                  nextCursor:
+                    type:
+                      - string
+                      - 'null'
+        '400':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: INVALID_INPUT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: SERVICE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+  /api/admin/users/{id}/role:
+    patch:
+      operationId: changeRole
+      summary: Cambiar el rol de otra cuenta
+      description: Requiere users.change_role. Cambiar el rol propio produce conflicto. Un cambio efectivo se audita en la misma transacción. Repetir un cambio ya aplicado devuelve 204.
+      responses:
+        '204':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: Cambio aplicado.
+        '400':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: INVALID_INPUT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: USER_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: AUTHORIZATION_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: SERVICE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - roleCode
+              properties:
+                roleCode:
+                  $ref: '#/components/schemas/Role'
+  /api/admin/roles/permissions:
+    get:
+      operationId: getMatrix
+      summary: Consultar la matriz de permisos
+      description: Requiere roles.manage_permissions.
+      responses:
+        '200':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - permissions
+                  - roles
+                properties:
+                  permissions:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - code
+                        - name
+                        - description
+                      properties:
+                        code:
+                          $ref: '#/components/schemas/Permission'
+                        name:
+                          type: string
+                        description:
+                          type:
+                            - string
+                            - 'null'
+                  roles:
+                    type: object
+                    required:
+                      - collaborator
+                      - developer
+                      - admin
+                    properties:
+                      collaborator:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Permission'
+                      developer:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Permission'
+                      admin:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Permission'
+        '401':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: SERVICE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/admin/roles/{roleCode}/permissions/{permissionCode}:
+    put:
+      operationId: grantPermission
+      summary: Conceder un permiso de colaboración
+      description: Requiere roles.manage_permissions. Las asignaciones administrativas son fijas.
+      responses:
+        '204':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: Cambio aplicado.
+        '400':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: INVALID_INPUT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: AUTHORIZATION_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: SERVICE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+        - name: roleCode
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Role'
+        - name: permissionCode
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Permission'
+    delete:
+      operationId: revokePermission
+      summary: Revocar un permiso de colaboración
+      description: Requiere roles.manage_permissions. Las asignaciones administrativas son fijas.
+      responses:
+        '204':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: Cambio aplicado.
+        '400':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: INVALID_INPUT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: AUTHORIZATION_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: INTERNAL_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: SERVICE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+        - name: roleCode
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Role'
+        - name: permissionCode
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Permission'
+
+components:
+  headers:
+    PrivateNoStore:
+      description: Impide almacenar respuestas de operaciones de cuenta y colaboración.
+      schema:
+        type: string
+        const: private, no-store
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Role:
+      type: string
+      enum:
+        - collaborator
+        - developer
+        - admin
+    Permission:
+      type: string
+      enum:
+        - reports.create
+        - evidences.add
+        - assessments.submit
+        - users.read
+        - users.change_role
+        - roles.manage_permissions
+    Category:
+      type: string
+      enum:
+        - roach_motel
+        - hidden_costs
+        - false_urgency
+        - sneaking
+        - confirmshaming
+        - trick_questions
+        - other
+    ReportInput:
+      additionalProperties: false
+      type: object
+      required:
+        - targetUrl
+        - category
+        - title
+        - description
+        - stepsToReproduce
+      properties:
+        targetUrl:
+          type: string
+          format: uri
+          maxLength: 2048
+          description: URL HTTP o HTTPS con host que contiene un punto. Se valida tras recortar espacios y normalizar con WHATWG. Se rechazan credenciales y caracteres de control.
+        category:
+          $ref: '#/components/schemas/Category'
+        title:
+          type: string
+          minLength: 5
+          maxLength: 120
+        description:
+          type: string
+          minLength: 15
+          maxLength: 2000
+        stepsToReproduce:
+          type: string
+          minLength: 10
+          maxLength: 2000
+      examples:
+        - targetUrl: https://tienda.example/pago
+          category: hidden_costs
+          title: Recargo al pagar
+          description: El último paso añade un coste fijo de gestión.
+          stepsToReproduce: Añadir un artículo y abrir el resumen del pago.
+    Credibility:
+      type: object
+      required:
+        - level
+        - updatedAt
+        - sufficientData
+        - factors
+      properties:
+        level:
+          type: string
+          enum:
+            - low
+            - medium
+            - high
+        updatedAt:
+          type: string
+          format: date-time
+        sufficientData:
+          type: boolean
+        factors:
+          type: object
+          required:
+            - visibleEvidences
+            - validations
+            - invalidations
+            - assessors
+          properties:
+            visibleEvidences:
+              type: integer
+              minimum: 0
+            validations:
+              type: integer
+              minimum: 0
+            invalidations:
+              type: integer
+              minimum: 0
+            assessors:
+              type: integer
+              minimum: 0
+    ReportSummary:
+      type: object
+      required:
+        - id
+        - title
+        - description
+        - category
+        - targetUrl
+        - createdAt
+        - credibility
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        category:
+          $ref: '#/components/schemas/Category'
+        targetUrl:
+          type: string
+          format: uri
+        createdAt:
+          type: string
+          format: date-time
+        credibility:
+          oneOf:
+            - $ref: '#/components/schemas/Credibility'
+            - type: 'null'
+    Profile:
+      type: object
+      required:
+        - id
+        - username
+        - roleCode
+        - trustLevel
+        - isActive
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type:
+            - string
+            - 'null'
+        roleCode:
+          $ref: '#/components/schemas/Role'
+        trustLevel:
+          type: integer
+          minimum: 1
+          maximum: 100
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    Permissions:
+      type: object
+      required:
+        - roleCode
+        - permissions
+      properties:
+        roleCode:
+          $ref: '#/components/schemas/Role'
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Permission'
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          required:
+            - code
+            - message
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              oneOf:
+                - type: object
+                  additionalProperties:
+                    type: string
+                - type: array
+                  items:
+                    type: object
+                    required:
+                      - index
+                      - code
+                    properties:
+                      index:
+                        description: Posición del archivo desde cero. El valor nulo identifica un error del lote completo.
+                        minimum: 0
+                        type:
+                          - integer
+                          - 'null'
+                      code:
+                        type: string
+                        enum:
+                          - EVIDENCE_NAME_INVALID
+                          - EVIDENCE_EMPTY
+                          - EVIDENCE_TOO_LARGE
+                          - EVIDENCE_TYPE_NOT_ALLOWED
+                          - EVIDENCE_CONTENT_MISMATCH
+                          - EVIDENCE_TOO_MANY
+      examples:
+        - error:
+            code: UNAUTHENTICATED
+            message: La sesión no es válida o ha caducado.
+    Evidence:
+      type: object
+      required:
+        - id
+        - reportId
+        - originalName
+        - mimeType
+        - sizeBytes
+        - moderationStatus
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        reportId:
+          type: string
+          format: uuid
+        originalName:
+          type: string
+          minLength: 1
+          description: Nombre normalizado a NFC, de hasta 255 puntos de código Unicode.
+          maxLength: 255
+        mimeType:
+          type: string
+          enum:
+            - image/png
+            - image/jpeg
+            - image/webp
+        sizeBytes:
+          type: integer
+          minimum: 1
+          maximum: 10485760
+        moderationStatus:
+          type: string
+          enum:
+            - visible
+            - hidden
+        createdAt:
+          type: string
+          format: date-time
+    EvidenceLink:
+      type: object
+      required:
+        - id
+        - reportId
+        - originalName
+        - mimeType
+        - sizeBytes
+        - moderationStatus
+        - createdAt
+        - url
+        - urlExpiresAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        reportId:
+          type: string
+          format: uuid
+        originalName:
+          type: string
+          minLength: 1
+          description: Nombre normalizado a NFC, de hasta 255 puntos de código Unicode.
+          maxLength: 255
+        mimeType:
+          type: string
+          enum:
+            - image/png
+            - image/jpeg
+            - image/webp
+        sizeBytes:
+          type: integer
+          minimum: 1
+          maximum: 10485760
+        moderationStatus:
+          type: string
+          enum:
+            - visible
+            - hidden
+        createdAt:
+          type: string
+          format: date-time
+        url:
+          type: string
+          format: uri
+        urlExpiresAt:
+          type: string
+          format: date-time
+    Action:
+      type: string
+      enum:
+        - validate
+        - invalidate

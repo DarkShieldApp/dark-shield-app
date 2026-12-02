@@ -1,0 +1,93 @@
+.formCard {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--panel);
+  padding: clamp(18px, 4vw, 32px);
+}
+.cardHeading p,
+.filesHeading small,
+.fileDetails small,
+.uploadZone small {
+  color: var(--muted);
+}
+.cardHeading p {
+  margin: 8px 0 20px;
+}
+.uploadZone {
+  position: relative;
+  border: 1px dashed var(--edge);
+  border-radius: var(--radius);
+  padding: 20px;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  background: var(--canvas);
+  cursor: pointer;
+}
+.uploadZone input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.uploadZone:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.uploadZone:has(input:disabled) {
+  opacity: 0.65;
+}
+.uploadIcon {
+  color: var(--brand);
+  font-size: 1.4rem;
+}
+.fileList {
+  margin-top: 24px;
+}
+.filesHeading,
+.fileRow,
+.formActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.fileRow {
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+}
+.fileDetails {
+  flex: 1;
+  min-width: 120px;
+  overflow-wrap: anywhere;
+}
+.fileDetails small {
+  display: block;
+}
+.formActions {
+  margin-top: 24px;
+}
+.primaryButton,
+.secondaryButton,
+.removeButton {
+  min-height: 44px;
+  padding: 8px 15px;
+  border-radius: var(--radius);
+  border: 1px solid var(--edge);
+  background: var(--surface);
+  color: var(--brand);
+  font-weight: 600;
+}
+.primaryButton {
+  background: var(--brand);
+  color: white;
+}
+.error {
+  color: var(--error);
+}
+.removeButton {
+  min-width: 44px;
+  font-size: 1.3rem;
+}

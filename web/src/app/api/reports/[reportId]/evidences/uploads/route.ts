@@ -1,9 +1,8 @@
+import { PRIVATE_HEADERS } from '../../../../../../server/http';
 import { NextResponse } from 'next/server';
-import {
-  extractBearerToken,
-  requestEvidenceUploads,
-  runEvidenceOperation,
-} from '../../../../../../server/evidences';
+import { extractBearerToken } from '../../../../../../server/session';
+import { runEvidenceOperation } from '../../../../../../server/evidence-access';
+import { requestEvidenceUploads } from '../../../../../../server/evidences';
 
 interface RouteContext {
   params: Promise<{ reportId: string }>;
@@ -19,5 +18,8 @@ export async function POST(request: Request, { params }: RouteContext) {
       readBody: () => request.json(),
     }),
   );
-  return NextResponse.json(body, { status });
+  return NextResponse.json(body, {
+    status,
+    headers: PRIVATE_HEADERS,
+  });
 }

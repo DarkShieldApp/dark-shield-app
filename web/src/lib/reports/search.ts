@@ -1,3 +1,4 @@
+import { isUuid } from '../uuid';
 import {
   QUERY_ERROR_CODES,
   QUERY_ERROR_MESSAGES,
@@ -77,68 +78,57 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-const CREDIBILITY_LEVELS: readonly unknown[] = ['low', 'medium', 'high'];
-const CREDIBILITY_FACTOR_KEYS = [
-  'visibleEvidences',
-  'validations',
-  'invalidations',
-  'assessors',
-  'supportWeight',
-  'againstWeight',
-] as const;
-
-const isFiniteNumber = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isFinite(value);
-
-function isCredibilitySummary(
-  value: unknown,
-): value is ReportCredibilitySummary {
-  return (
-    isRecord(value) &&
-    CREDIBILITY_LEVELS.includes(value.level) &&
-    isFiniteNumber(value.score) &&
-    value.score >= 0 &&
-    value.score <= 100 &&
-    typeof value.updatedAt === 'string' &&
-    (value.sufficientData === undefined ||
-      typeof value.sufficientData === 'boolean') &&
-    (value.factors === undefined || isCredibilityFactors(value.factors))
-  );
-}
-
-function isCredibilityFactors(value: unknown): boolean {
-  return (
-    isRecord(value) &&
-    CREDIBILITY_FACTOR_KEYS.every((key) => isFiniteNumber(value[key]))
-  );
-}
-
-/**
- * HU-01/T7: una credibilidad mal formada no invalida la respuesta; ese
- * reporte se muestra como «Credibilidad no disponible» (`null`).
- */
-function normalizeCredibility(item: ReportSummaryItem): ReportSummaryItem {
-  const { credibility } = item;
+function parseCredibility(value: unknown): ReportCredibilitySummary | null {
+  if (!isRecord(value) || !isRecord(value.factors)) return null;
+  const { level, updatedAt, sufficientData } = value;
+  const { visibleEvidences, validations, invalidations, assessors } =
+    value.factors;
+  const count = (n: unknown): n is number =>
+    typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
   if (
-    credibility === undefined ||
-    credibility === null ||
-    isCredibilitySummary(credibility)
-  ) {
-    return item;
-  }
-  return { ...item, credibility: null };
+    (level !== 'low' && level !== 'medium' && level !== 'high') ||
+    typeof updatedAt !== 'string' ||
+    !Number.isFinite(Date.parse(updatedAt)) ||
+    typeof sufficientData !== 'boolean' ||
+    !count(visibleEvidences) ||
+    !count(validations) ||
+    !count(invalidations) ||
+    !count(assessors) ||
+    assessors !== validations + invalidations
+  )
+    return null;
+  return {
+    level,
+    updatedAt,
+    sufficientData,
+    factors: { visibleEvidences, validations, invalidations, assessors },
+  };
 }
 
-function isSummaryItem(value: unknown): value is ReportSummaryItem {
-  return (
-    isRecord(value) &&
-    typeof value.id === 'string' &&
-    typeof value.title === 'string' &&
-    typeof value.description === 'string' &&
-    typeof value.target_url === 'string' &&
-    typeof value.created_at === 'string' &&
-    (value.pattern_type === null || typeof value.pattern_type === 'string')
-  );
+function parseSummaryItem(value: unknown): ReportSummaryItem | null {
+  if (!isRecord(value)) return null;
+  const { id, title, description, targetUrl, createdAt, category } = value;
+  if (
+    !isUuid(id) ||
+    typeof title !== 'string' ||
+    typeof description !== 'string' ||
+    typeof targetUrl !== 'string' ||
+    !/^https?:\/\//i.test(targetUrl) ||
+    !URL.canParse(targetUrl) ||
+    typeof createdAt !== 'string' ||
+    !Number.isFinite(Date.parse(createdAt)) ||
+    typeof category !== 'string'
+  )
+    return null;
+  return {
+    id,
+    title,
+    description,
+    targetUrl,
+    createdAt,
+    category,
+    credibility: parseCredibility(value.credibility),
+  };
 }
 
 /**
@@ -155,15 +145,16 @@ export function parseReportsResponse(
     if (
       isRecord(body) &&
       Array.isArray(body.items) &&
-      body.items.every(isSummaryItem) &&
       (body.nextCursor === null || typeof body.nextCursor === 'string')
     ) {
-      return {
-        result: {
-          items: body.items.map(normalizeCredibility),
-          nextCursor: body.nextCursor,
-        },
-      };
+      const items = body.items.map(parseSummaryItem);
+      if (items.every((item) => item !== null))
+        return {
+          result: {
+            items,
+            nextCursor: body.nextCursor,
+          },
+        };
     }
     return {
       error: {
@@ -245,4 +236,19 @@ export function describeQueryStatus(state: ResolvedQueryState): string {
     default:
       return '';
   }
+}
+
+export function reportQueryReturn(value: unknown): string | null {
+  if (typeof value !== 'string' || !value.startsWith('/reports?')) return null;
+  const params = new URLSearchParams(value.slice('/reports?'.length));
+  const scope = params.get('scope');
+  if (scope !== 'page' && scope !== 'domain') return null;
+  const target = prepareQueryTarget(params.get('target') ?? '', scope);
+  return target ? '/reports?' + new URLSearchParams({ scope, target }) : null;
+}
+
+export function createReportHref(returnTo: string | null) {
+  return returnTo
+    ? '/reports/new?' + new URLSearchParams({ next: returnTo })
+    : '/reports/new';
 }

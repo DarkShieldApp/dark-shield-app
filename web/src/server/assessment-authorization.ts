@@ -1,11 +1,13 @@
 import 'server-only';
 
+import { isUuid } from '../lib/uuid';
 import type { EffectivePermissions } from './authorization';
 import { getMyProfile, ProfileQueryError } from './profile-query';
 import {
   createAuthenticatedSupabaseClient,
   extractBearerToken,
   isPostgrestAuthenticationError,
+  isAuthUnavailable,
   verifyBearer,
 } from './session';
 
@@ -15,12 +17,12 @@ export type AssessmentAuthorization =
       assessorId: string;
       trustLevel: number;
       minimumTrustLevel: number;
+      revision: string;
     }
   | {
       allowed: false;
       reason:
         | 'UNAUTHENTICATED'
-        | 'INVALID_SESSION'
         | 'POLICY_UNAVAILABLE'
         | 'PROFILE_UNAVAILABLE'
         | 'PERMISSION_DENIED'
@@ -30,9 +32,9 @@ export type AssessmentAuthorization =
     };
 
 /**
- * HU-08/T2: actor eligibility for either assessment action, checked afresh.
- * T4 must also enforce report/participation rules at the write boundary.
- * Accepts only the Authorization header, never client-supplied identity or trust.
+ * Comprueba la elegibilidad vigente para validar o invalidar.
+ * La escritura revalida la política, los permisos y la autoría bajo bloqueo.
+ * La identidad procede del Bearer y la confianza se consulta en PostgreSQL.
  */
 export async function checkAssessmentAuthorization(
   authorizationHeader: string | null,
@@ -41,34 +43,19 @@ export async function checkAssessmentAuthorization(
     const token = extractBearerToken(authorizationHeader);
     if (!token) return { allowed: false, reason: 'UNAUTHENTICATED' };
 
-    // No approved default. Canonical decimal integers only, read on each call.
-    const rawMinimum = process.env.ASSESSMENTS_MIN_TRUST_LEVEL;
-    if (
-      !rawMinimum ||
-      rawMinimum.trim() !== rawMinimum ||
-      !/^(?:[1-9]\d?|100)$/.test(rawMinimum)
-    ) {
-      return { allowed: false, reason: 'POLICY_UNAVAILABLE' };
-    }
-    const minimumTrustLevel = Number(rawMinimum);
-
     const client = createAuthenticatedSupabaseClient(token);
     const { userId, error } = await verifyBearer(client, token);
-    if (
-      error &&
-      (error.status === 0 || error.status === 429 || (error.status ?? 0) >= 500)
-    ) {
+    if (isAuthUnavailable(error)) {
       return { allowed: false, reason: 'SERVICE_UNAVAILABLE' };
     }
-    if (error || !userId) return { allowed: false, reason: 'INVALID_SESSION' };
+    if (error || !userId) return { allowed: false, reason: 'UNAUTHENTICATED' };
 
     const profile = await getMyProfile(client, userId);
-    if (!profile || profile.id !== userId || profile.is_active !== true) {
+    if (!profile || profile.id !== userId || profile.isActive !== true) {
       return { allowed: false, reason: 'PROFILE_UNAVAILABLE' };
     }
 
-    // HU-14/T3's RPC derives the subject from auth.uid() and reads the live matrix.
-    // Do not use the admin-only HTTP wrapper or infer capabilities from role_code.
+    // PostgreSQL deriva el sujeto del Bearer y consulta la matriz vigente.
     const {
       data,
       error: permissionError,
@@ -78,10 +65,33 @@ export async function checkAssessmentAuthorization(
       return {
         allowed: false,
         reason: isPostgrestAuthenticationError(permissionError, status)
-          ? 'INVALID_SESSION'
+          ? 'UNAUTHENTICATED'
           : 'SERVICE_UNAVAILABLE',
       };
     }
+    const {
+      data: policy,
+      error: policyError,
+      status: policyStatus,
+    } = await client.rpc('assessment_policy');
+    if (policyError)
+      return {
+        allowed: false,
+        reason: isPostgrestAuthenticationError(policyError, policyStatus)
+          ? 'UNAUTHENTICATED'
+          : 'SERVICE_UNAVAILABLE',
+      };
+    const minimumTrustLevel = policy?.minimumTrustLevel;
+    if (
+      typeof minimumTrustLevel !== 'number' ||
+      !Number.isInteger(minimumTrustLevel) ||
+      minimumTrustLevel < 1 ||
+      minimumTrustLevel > 100 ||
+      !isUuid(policy?.revision)
+    ) {
+      return { allowed: false, reason: 'POLICY_UNAVAILABLE' };
+    }
+
     const effective = data as Partial<EffectivePermissions> | null;
     if (
       !Array.isArray(effective?.permissions) ||
@@ -93,19 +103,25 @@ export async function checkAssessmentAuthorization(
       return { allowed: false, reason: 'PERMISSION_DENIED' };
     }
 
-    const trustLevel = profile.trust_level;
+    const trustLevel = profile.trustLevel;
     if (!Number.isInteger(trustLevel) || trustLevel < 1 || trustLevel > 100) {
       return { allowed: false, reason: 'INVALID_TRUST_LEVEL' };
     }
     if (trustLevel < minimumTrustLevel) {
       return { allowed: false, reason: 'INSUFFICIENT_TRUST' };
     }
-    return { allowed: true, assessorId: userId, trustLevel, minimumTrustLevel };
+    return {
+      allowed: true,
+      assessorId: userId,
+      trustLevel,
+      minimumTrustLevel,
+      revision: policy.revision,
+    };
   } catch (error) {
     if (error instanceof ProfileQueryError && error.authenticationFailed) {
-      return { allowed: false, reason: 'INVALID_SESSION' };
+      return { allowed: false, reason: 'UNAUTHENTICATED' };
     }
-    // Configuration, network and query failures never yield permission or leak details.
+    // Un fallo de configuración, red o consulta impide conceder permiso.
     return { allowed: false, reason: 'SERVICE_UNAVAILABLE' };
   }
 }

@@ -1,58 +1,30 @@
 import 'server-only';
 
-import { createClient } from '@supabase/supabase-js';
 import {
-  getSupabaseConfig,
-  SupabaseConfigurationError,
-} from '../lib/supabase/config';
-import { createServerSupabaseClient } from './supabase';
-
-function createAdminClient() {
-  const secretKey = process.env.SUPABASE_SECRET_KEY?.trim();
-
-  if (!secretKey) {
-    throw new SupabaseConfigurationError(
-      'Falta SUPABASE_SECRET_KEY para iniciar sesión con nombre de usuario.',
-    );
-  }
-
-  if (!/^sb_secret_[A-Za-z0-9_-]+$/.test(secretKey)) {
-    throw new SupabaseConfigurationError(
-      'SUPABASE_SECRET_KEY debe ser una clave secreta sb_secret_.',
-    );
-  }
-
-  const { url } = getSupabaseConfig();
-  return createClient(url, secretKey, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-    },
-  });
-}
+  createServerSecretClient,
+  createServerSupabaseClient,
+} from './supabase';
 
 export async function authenticateUsername(
   username: string,
   password: string,
 ): Promise<{ accessToken: string; refreshToken: string } | null> {
-  const adminClient = createAdminClient();
-  const { data: profile, error: profileError } = await adminClient
-    .from('profiles')
-    .select('id, is_active')
-    .eq('username', username)
-    .maybeSingle();
+  const adminClient = createServerSecretClient();
+  const { data: profile, error: profileError } = await adminClient.rpc(
+    'lookup_active_username',
+    { handle: username },
+  );
 
   if (profileError) {
     throw new Error('No se pudo consultar la cuenta.');
   }
 
-  if (!profile || !profile.is_active) {
+  if (typeof profile !== 'string') {
     return null;
   }
 
   const { data: userData, error: userError } =
-    await adminClient.auth.admin.getUserById(profile.id);
+    await adminClient.auth.admin.getUserById(profile);
 
   if (userError) {
     if (userError.status === 404) {

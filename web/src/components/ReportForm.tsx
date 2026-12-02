@@ -1,7 +1,7 @@
-﻿'use client';
+'use client';
 
-import { useState, type FormEvent } from 'react';
-import { REPORT_CATEGORY_OPTIONS } from '../lib/reports/categories';
+import { useState, useRef, type FormEvent } from 'react';
+import { ReportFormFields } from './ReportFormFields';
 import {
   validateReportField,
   validateReportForm,
@@ -9,21 +9,10 @@ import {
   type ReportFormInput,
   type ReportValidationErrors,
 } from '../lib/reports/validation';
-import { getAccessToken } from '../lib/supabase/session';
-
-interface ApiReportResponse {
-  report?: {
-    id: string;
-    title: string;
-  };
-  error?: {
-    code: string;
-    message: string;
-    details?: ReportValidationErrors;
-  };
-}
-
-const DARK_PATTERN_CATEGORIES = REPORT_CATEGORY_OPTIONS;
+import { useAuth } from './AuthProvider';
+import Link from 'next/link';
+import { isUuid } from '../lib/uuid';
+import { prepareQueryTarget } from '../lib/reports/search';
 
 const INITIAL_VALUES: ReportFormInput = {
   targetUrl: '',
@@ -41,7 +30,17 @@ const FIELD_ELEMENT_IDS: Record<ReportFieldName, string> = {
   stepsToReproduce: 'report-steps',
 };
 
-export function ReportForm() {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export function ReportForm({
+  returnTo = null,
+}: { returnTo?: string | null } = {}) {
+  const { session, account, reloadAccount } = useAuth();
+  const allowed = account?.authorization.permissions.includes('reports.create');
+  const locked = useRef(false);
+  const [returnPath, setReturnPath] = useState('/reports');
   const [values, setValues] = useState<ReportFormInput>(INITIAL_VALUES);
   const [errors, setErrors] = useState<ReportValidationErrors>({});
   const [touched, setTouched] = useState<
@@ -87,6 +86,7 @@ export function ReportForm() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (locked.current || !allowed) return;
     setHasSubmitAttempt(true);
     setServerError(null);
     setCreatedReportId(null);
@@ -104,13 +104,12 @@ export function ReportForm() {
       return;
     }
 
+    locked.current = true;
     setIsSubmitting(true);
     try {
-      const accessToken = await getAccessToken();
+      const accessToken = session?.access_token;
       if (!accessToken) {
-        setServerError(
-          'Inicia sesión con una cuenta colaboradora para enviar el reporte.',
-        );
+        setServerError('Inicia sesión para enviar el reporte.');
         return;
       }
 
@@ -123,29 +122,60 @@ export function ReportForm() {
         body: JSON.stringify(values),
       });
 
-      const payload = (await response.json()) as ApiReportResponse;
+      const raw: unknown = await response.json();
+      const payload = isRecord(raw) ? raw : {};
+      const error = isRecord(payload.error) ? payload.error : {};
+      const report = isRecord(payload.report) ? payload.report : {};
 
       if (!response.ok) {
-        if (payload.error?.details) {
-          setErrors(payload.error.details);
+        if (response.status === 403) reloadAccount();
+        if (isRecord(error.details)) {
+          const fields: ReportValidationErrors = {};
+          for (const field of Object.keys(
+            INITIAL_VALUES,
+          ) as ReportFieldName[]) {
+            const message = error.details[field];
+            if (typeof message === 'string') fields[field] = message;
+          }
+          setErrors(fields);
         }
         setServerError(
-          payload.error?.message ??
-            'No se pudo registrar el reporte en el servidor.',
+          typeof error.message === 'string'
+            ? error.message
+            : 'No se pudo registrar el reporte en el servidor.',
         );
         return;
       }
 
-      setCreatedReportId(payload.report?.id ?? 'registrado');
+      if (
+        response.status !== 201 ||
+        !isUuid(report.id) ||
+        typeof report.createdAt !== 'string' ||
+        !Number.isFinite(Date.parse(report.createdAt))
+      ) {
+        setServerError(
+          'No se pudo confirmar el registro. Consulta la página antes de volver a enviarlo.',
+        );
+        return;
+      }
+      const target = prepareQueryTarget(values.targetUrl, 'page');
+      setReturnPath(
+        returnTo ??
+          (target
+            ? '/reports?' + new URLSearchParams({ scope: 'page', target })
+            : '/reports'),
+      );
+      setCreatedReportId(report.id);
       setValues(INITIAL_VALUES);
       setErrors({});
       setTouched({});
       setHasSubmitAttempt(false);
     } catch {
       setServerError(
-        'Error de conexión con el servidor al intentar enviar el reporte.',
+        'No se pudo confirmar el envío. Consulta la página antes de intentarlo de nuevo.',
       );
     } finally {
+      locked.current = false;
       setIsSubmitting(false);
     }
   }
@@ -161,6 +191,34 @@ export function ReportForm() {
 
   const errorCount = Object.keys(errors).length;
 
+  if (createdReportId)
+    return (
+      <section className="notice success" role="status">
+        <h2>Reporte registrado</h2>
+        <p>
+          Puedes adjuntar imágenes a este reporte o volver a consultar la
+          página.
+        </p>
+        <div className="actions-row">
+          {account?.authorization.permissions.includes('evidences.add') && (
+            <Link
+              className="btn-primary"
+              href={
+                '/reports/' +
+                createdReportId +
+                '/evidences/new?' +
+                new URLSearchParams({ next: returnPath })
+              }
+            >
+              Añadir evidencias
+            </Link>
+          )}
+          <Link className="btn-secondary" href={returnPath}>
+            Volver a la consulta
+          </Link>
+        </div>
+      </section>
+    );
   return (
     <form className="form-card" onSubmit={handleSubmit} noValidate>
       {hasSubmitAttempt && errorCount > 0 && (
@@ -177,163 +235,16 @@ export function ReportForm() {
         </div>
       )}
 
-      <div className="form-group">
-        <label htmlFor="report-target-url" className="form-label">
-          URL de la página afectada
-          <span className="required-mark" aria-hidden="true">
-            *
-          </span>
-        </label>
-        <input
-          id="report-target-url"
-          name="targetUrl"
-          type="url"
-          required
-          aria-required="true"
-          aria-invalid={Boolean(errors.targetUrl)}
-          aria-describedby={errors.targetUrl ? 'error-target-url' : undefined}
-          className={`form-control ${errors.targetUrl ? 'form-control-error' : ''}`}
-          placeholder="https://ejemplo.com/suscripcion"
-          value={values.targetUrl}
-          onChange={(e) => handleFieldChange('targetUrl', e.target.value)}
-          onBlur={() => handleFieldBlur('targetUrl')}
-        />
-        <span className="form-hint">
-          Introduce la dirección completa (http o https) donde aparece el
-          comportamiento.
-        </span>
-        {errors.targetUrl && (
-          <span id="error-target-url" className="field-error" role="alert">
-            {errors.targetUrl}
-          </span>
-        )}
-      </div>
-
-      <div className="form-group">
-        <label htmlFor="report-category" className="form-label">
-          Categoría de Dark Pattern
-          <span className="required-mark" aria-hidden="true">
-            *
-          </span>
-        </label>
-        <select
-          id="report-category"
-          name="category"
-          required
-          aria-required="true"
-          aria-invalid={Boolean(errors.category)}
-          aria-describedby={errors.category ? 'error-category' : undefined}
-          className={`form-control ${errors.category ? 'form-control-error' : ''}`}
-          value={values.category}
-          onChange={(e) => handleFieldChange('category', e.target.value)}
-          onBlur={() => handleFieldBlur('category')}
-        >
-          <option value="">Selecciona una categoría...</option>
-          {DARK_PATTERN_CATEGORIES.map((item) => (
-            <option key={item.value} value={item.value}>
-              {item.label}
-            </option>
-          ))}
-        </select>
-        {errors.category && (
-          <span id="error-category" className="field-error" role="alert">
-            {errors.category}
-          </span>
-        )}
-      </div>
-
-      <div className="form-group">
-        <label htmlFor="report-title" className="form-label">
-          Título breve del reporte
-          <span className="required-mark" aria-hidden="true">
-            *
-          </span>
-        </label>
-        <input
-          id="report-title"
-          name="title"
-          type="text"
-          required
-          aria-required="true"
-          aria-invalid={Boolean(errors.title)}
-          aria-describedby={errors.title ? 'error-title' : undefined}
-          className={`form-control ${errors.title ? 'form-control-error' : ''}`}
-          placeholder="Ej. Botón de cancelar suscripción oculto tras cuatro pantallas"
-          value={values.title}
-          onChange={(e) => handleFieldChange('title', e.target.value)}
-          onBlur={() => handleFieldBlur('title')}
-        />
-        {errors.title && (
-          <span id="error-title" className="field-error" role="alert">
-            {errors.title}
-          </span>
-        )}
-      </div>
-
-      <div className="form-group">
-        <label htmlFor="report-description" className="form-label">
-          Descripción del patrón detectado
-          <span className="required-mark" aria-hidden="true">
-            *
-          </span>
-        </label>
-        <textarea
-          id="report-description"
-          name="description"
-          required
-          aria-required="true"
-          aria-invalid={Boolean(errors.description)}
-          aria-describedby={
-            errors.description ? 'error-description' : undefined
-          }
-          className={`form-control ${errors.description ? 'form-control-error' : ''}`}
-          rows={4}
-          placeholder="Explica qué ocurre en la interfaz y cómo induce a error o dificulta la elección del usuario."
-          value={values.description}
-          onChange={(e) => handleFieldChange('description', e.target.value)}
-          onBlur={() => handleFieldBlur('description')}
-        />
-        {errors.description && (
-          <span id="error-description" className="field-error" role="alert">
-            {errors.description}
-          </span>
-        )}
-      </div>
-
-      <div className="form-group">
-        <label htmlFor="report-steps" className="form-label">
-          Pasos para reproducirlo
-          <span className="required-mark" aria-hidden="true">
-            *
-          </span>
-        </label>
-        <textarea
-          id="report-steps"
-          name="stepsToReproduce"
-          required
-          aria-required="true"
-          aria-invalid={Boolean(errors.stepsToReproduce)}
-          aria-describedby={errors.stepsToReproduce ? 'error-steps' : undefined}
-          className={`form-control ${errors.stepsToReproduce ? 'form-control-error' : ''}`}
-          rows={4}
-          placeholder={
-            '1. Entrar en la sección de cuenta.\n2. Pulsar en gestionar plan.\n3. Observar que no existe opción directa de baja.'
-          }
-          value={values.stepsToReproduce}
-          onChange={(e) =>
-            handleFieldChange('stepsToReproduce', e.target.value)
-          }
-          onBlur={() => handleFieldBlur('stepsToReproduce')}
-        />
-        {errors.stepsToReproduce && (
-          <span id="error-steps" className="field-error" role="alert">
-            {errors.stepsToReproduce}
-          </span>
-        )}
-      </div>
+      <ReportFormFields
+        {...{ values, errors, handleFieldChange, handleFieldBlur }}
+      />
 
       <div className="actions-row">
-        <button type="submit" className="btn-primary" disabled={isSubmitting}>
+        <button
+          type="submit"
+          className="btn-primary"
+          disabled={isSubmitting || !allowed}
+        >
           {isSubmitting ? 'Enviando reporte...' : 'Enviar reporte'}
         </button>
         <button
@@ -345,12 +256,6 @@ export function ReportForm() {
           Limpiar formulario
         </button>
       </div>
-
-      {createdReportId && (
-        <p className="success-notice" role="status">
-          Reporte enviado y registrado correctamente (ID: {createdReportId}).
-        </p>
-      )}
     </form>
   );
 }

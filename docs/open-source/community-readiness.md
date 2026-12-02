@@ -17,93 +17,24 @@ Dark-Shield busca que otras personas auditen, reutilicen y mejoren su software, 
 
 ### Compatibilidad de dependencias
 
-Se han revisado los tres manifiestos `package.json` y el `package-lock.json` de `main`. Las 23 dependencias directas (incluidas las de desarrollo, contando cada paquete distinto una sola vez) declaran MIT, salvo TypeScript 5.9.3 y Sharp 0.35.5, que declaran Apache-2.0. No se identifica una dependencia directa que impida esta licencia para el código propio.
+El 26/11/2026 se revisaron los tres manifiestos `package.json` y el `package-lock.json` de `main`. Las 23 dependencias directas (incluidas las de desarrollo, contando cada paquete distinto una sola vez) declaran MIT, salvo TypeScript 5.9.3 y Sharp 0.35.5, que declaran Apache-2.0. No se identifica una dependencia directa que impida esta licencia para el código propio.
 
-## 2. Documentación y onboarding
+## Incorporación y colaboración
 
-**Decisión:** el [README](../../README.md) será el punto de entrada para cualquier persona externa. Se actualiza el existente, que ya contenía arquitectura, arranque, comandos y configuración, pero mantenía descripciones anteriores al cierre del Sprint 1 y carecía de licencia y guía de contribución.
+El [README](../../README.md) dirige a desarrollo local, arquitectura, normas de contribución y licencias. Antes del anuncio, una persona ajena a la implementación deberá seguir los pasos desde un clon limpio y registrar los obstáculos. La documentación está en castellano. El Equipo A coordinará una eventual traducción.
 
-Contenido mínimo definido: propósito y destinatarios, estado real y limitaciones, roadmap, estructura y stack, requisitos, arranque web/extensión y Supabase local, comandos de calidad, documentación técnica, contribución, soporte y licencia. Se separa el arranque rápido sin credenciales del flujo con base de datos local. No se obliga a acceder al Supabase compartido ni a ClickUp para contribuir.
+Se mantienen las plantillas de [fallos y propuestas](../../.github/ISSUE_TEMPLATE/) y de [pull request](../../.github/pull_request_template.md). Las issues describirán impacto y pasos con datos ficticios. GitHub será el registro público de decisiones y ClickUp el de la planificación interna. Para la apertura se proponen triage semanal rotatorio y un objetivo de primera respuesta de cinco días hábiles. La [gobernanza](governance-and-sustainability.md) define las etiquetas de decisión, la revisión por área, los cambios sensibles y la escalada al Comité.
 
-Esta decisión reduce el coste de incorporación y el riesgo de expectativas falsas. Antes de anunciar la apertura, una persona ajena a la implementación deberá seguir el README desde un clon limpio, registrar bloqueos y corregir los enlaces y pasos. Se mantiene el castellano de la documentación existente; la decisión de añadir una versión inglesa se coordinará con el Equipo A. No se afirma que el flujo completo esté operativo ni se promete un tiempo de instalación sin medirlo.
+El [código de conducta](../../CODE_OF_CONDUCT.md) trata la participación en el proyecto. Para abrir la comunidad se verificarán contactos principal y alternativo, suplencias y conflictos de interés. La [política de seguridad](../../SECURITY.md) recoge el procedimiento universitario vigente. El equipo propone habilitar un canal confidencial específico antes del anuncio.
 
-**Dificultad conocida.** El funcionamiento interno puede resultar tedioso y complejo para quien llega de fuera, incluida la IA cuando se incorpore. Para reducir esa barrera, el README remite a la arquitectura y las primeras tareas se ofrecen como _good first issues_ acotadas, cada una con un maintainer como mentor.
+## Primeras contribuciones propuestas en P9
 
-## 3. Gestión de issues
+El 26/11/2026 el Equipo C propuso estas tres tareas a partir de las observaciones del Sprint. Las estimaciones excluían el tiempo de incorporación. La propuesta no acredita la creación de issues.
 
-**Decisión:** mantener las plantillas existentes [Bug report](../../.github/ISSUE_TEMPLATE/bug_report.md) y [Feature request](../../.github/ISSUE_TEMPLATE/feature_request.md) como canal de entrada público. Su uso, clasificación y seguimiento se describen en [CONTRIBUTING.md, sección 2](../../CONTRIBUTING.md#2-issues-comunicar-errores-y-proponer-mejoras).
+| Propuesta original                | Alcance y criterio de aceptación                                                                                                                     | Mentoría y esfuerzo estimado   | Referencia actual                                                 |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | ----------------------------------------------------------------- |
+| GFI-01 · OBS-10 · `bug`           | Sustituir el segundo formulario por navegación accesible al alta real, conservar búsqueda y aportación de evidencias, verificar con datos ficticios. | Interfaz web, 1–2 h            | [Alta canónica](../../web/src/app/reports/new/page.tsx)           |
+| GFI-02 · OBS-15 · `documentation` | Registrar la decisión de Storage, sus límites, consecuencias y fuente original, y enlazarla desde arquitectura.                                      | Documentación y BD, 45–60 min  | [ADR-005](../adr/ADR-005-almacenamiento-privado-de-evidencias.md) |
+| GFI-03 · OBS-16 · `documentation` | Contrastar métodos, sesión y operaciones de perfil y valoración con los handlers y ofrecer enlaces válidos.                                          | API o documentación, 45–90 min | [Contrato HTTP](../api/openapi.yaml)                              |
 
-GitHub será la referencia pública para cambios y decisiones, sin duplicar la planificación interna de ClickUp. Las etiquetas `accepted`, `needs-decision`, `decision` y `security-block` se incorporarán según el Equipo D. Se propone un triage semanal rotatorio con primera respuesta en cinco días hábiles (plazo del Equipo D, ajustado a la disponibilidad del equipo), sin prometer resolución inmediata. No se publicarán vulnerabilidades ni evidencias reales en las issues: hay que habilitar el contacto confidencial de seguridad especificado en la guía.
-
-## 4. Normas de Pull Requests
-
-**Decisión:** mantener `main` como rama de integración y la [plantilla de PR](../../.github/pull_request_template.md), con contribuciones pequeñas, revisables e identificables. Las reglas operativas de ramas, commits, pruebas, revisión y fusión se recogen en [CONTRIBUTING.md, secciones 3–7](../../CONTRIBUTING.md#3-ramas-y-flujo-git).
-
-La convención propuesta de ramas por tarea y Conventional Commits formaliza los prefijos usados en el historial sin exigir reescribir los commits existentes. Se adoptan las reglas de [gobernanza del Equipo D](governance-and-sustainability.md): revisión independiente, doble aprobación en cambios sensibles, CI y DoD, _squash_ y prohibición de fusionar la propia PR. Se preserva la trazabilidad HU/subtarea cuando corresponda; una contribución externa no necesita acceso a ClickUp.
-
-El Equipo B debe verificar la protección efectiva de `main` y sus checks reales (`check` y `database`); el Equipo D publicará responsables y CODEOWNERS. La configuración de una rama protegida no demuestra que todas las reglas estén activas.
-
-## 5. Código de conducta
-
-**Decisión:** adoptar el [CODE_OF_CONDUCT.md](../../CODE_OF_CONDUCT.md) propuesto, con reglas de respeto e inclusión, conductas no permitidas, ámbito, denuncia confidencial, gestión de conflictos de interés, medidas proporcionales y revisión. El Comité atiende los incidentes excluyendo a las personas implicadas, de acuerdo con el modelo de gobernanza. El procedimiento y las medidas son una propuesta específica para Dark-Shield, no una copia literal de un código de terceros.
-
-Es especialmente relevante porque el producto trata evidencias y valoraciones sobre webs: debe proteger tanto a contribuidores como a personas afectadas por la difusión indebida de datos, sin confundir el debate técnico con el acoso. El código regula la comunidad de desarrollo; la moderación del producto se establecerá separadamente. Antes de abrir la participación se verificarán los contactos principal y alternativo y se acordarán responsables sin conflicto de interés.
-
-## 6. Good first issues
-
-Actualmente no hay issues abiertas en GitHub en la revisión de `main`. Se proponen las siguientes **tres tareas nuevas para trasladar a GitHub Issues**, derivadas de observaciones reales de T-CTRL-04 y verificadas en los archivos actuales. No están creadas ni etiquetadas todavía. Se comprobará que no estén asignadas en ClickUp antes de ofrecerlas. Se han evitado tareas de autorización, RLS o algoritmo de credibilidad que requieren conocimiento crítico y doble revisión.
-
-### GFI-01 — Eliminar el formulario duplicado de creación de reportes
-
-- **Origen:** OBS-10, HU-01/T4 y HU-05.
-- **Tipo y etiquetas:** `bug`, `good first issue`.
-- **Esfuerzo orientativo:** 1–2 h, sin contar la incorporación inicial.
-- **Contexto:** `web/src/app/dashboard.tsx` contiene un formulario secundario cuyo `submitReport` valida el borrador localmente pero no crea el reporte. Existe ya el formulario principal en `/reports/new` (`web/src/components/ReportForm.tsx`).
-- **Tarea:** sustituir el formulario secundario por un enlace accesible a `/reports/new` y retirar su estado/lógica si deja de utilizarse. No modificar la API, autenticación ni autorización de inserción (OBS-01 queda fuera).
-- **Punto de entrada:** `web/src/app/dashboard.tsx`, `web/src/app/dashboard.module.css`.
-- **Mentoría propuesta:** maintainer de interfaz web.
-
-Criterios de aceptación:
-
-- [ ] El acceso desde el panel conduce a `/reports/new` y funciona con teclado.
-- [ ] No queda un segundo formulario de creación que simule un envío exitoso.
-- [ ] La consulta de reportes y el panel de evidencias conservan su comportamiento.
-- [ ] Se aporta comprobación visual con datos sintéticos y pasan los checks de CI.
-
-Es adecuada porque es una modificación de interfaz acotada, permite conocer el flujo React/Next.js y no requiere credenciales ni tocar operaciones sensibles.
-
-### GFI-02 — Documentar la decisión de almacenamiento de evidencias
-
-- **Origen:** OBS-15, HU-06/T1; decisión recogida en la respuesta 5 de la [PR #13](https://github.com/DarkShieldApp/dark-shield-app/pull/13).
-- **Tipo y etiquetas:** `documentation`, `good first issue`.
-- **Esfuerzo orientativo:** 45–60 min.
-- **Tarea:** crear `docs/adr/0005-evidence-storage.md` (o el siguiente identificador libre), siguiendo el formato de los ADR existentes. Explicar por qué se eligió Supabase Storage, qué alternativas se consideraron según la documentación y cómo se integra con Auth y RLS. Distinguir las propuestas de la PR de las decisiones finales ya reflejadas en la API (PNG, JPEG y WebP, hasta 10 MiB, sin PDF).
-- **Punto de entrada:** `docs/adr/0004-supabase-persistence.md`, `docs/api/evidences.md` y `supabase/README.md`.
-- **Mentoría propuesta:** maintainer de documentación con consulta al área de BD.
-
-Criterios de aceptación:
-
-- [ ] ADR con contexto, decisión, consecuencias y referencia a la fuente original.
-- [ ] La decisión se ajusta al contrato actual y no incluye claves, URLs firmadas reales, datos personales ni detalles excluidos por la estrategia de apertura.
-- [ ] ADR enlazado desde la sección de decisiones de `docs/architecture.md`; documentación y enlaces revisados; formato correcto.
-
-Es adecuada para aprender la arquitectura y el proceso de decisiones sin modificar código, SQL ni configuración de seguridad. No se rediseña el almacenamiento.
-
-### GFI-03 — Actualizar el índice de endpoints de la API
-
-- **Origen:** OBS-16, documentación desactualizada tras HU-11, HU-08 y HU-10.
-- **Tipo y etiquetas:** `documentation`, `good first issue`.
-- **Esfuerzo orientativo:** 45–90 min.
-- **Contexto:** `web/src/app/api/README.md` no lista las rutas de inicio de sesión, perfil propio y valoraciones que sí existen en `web/src/app/api/`; conserva además información antigua sobre la sesión del formulario de reportes.
-- **Tarea:** actualizar exclusivamente el índice de endpoints y enlaces; contrastar `POST /api/auth/sign-in`, `GET /api/me/profile` y `POST /api/reports/{reportId}/assessments` con sus handlers. Indicar las limitaciones de creación y activación de valoraciones sin dar por resueltos los fallos pendientes. No modificar contratos ni comportamiento.
-- **Punto de entrada:** `web/src/app/api/README.md`, los `route.ts` correspondientes y `docs/api/assessments.md`, `docs/api/reports.md`.
-- **Mentoría propuesta:** maintainer de backend/API o documentación.
-
-Criterios de aceptación:
-
-- [ ] Métodos, rutas, propósito y requisitos generales de acceso coinciden con el código y la documentación de referencia.
-- [ ] Se eliminan afirmaciones obsoletas sin prometer funcionalidades no operativas.
-- [ ] Enlaces relativos válidos, sin secretos, sin datos reales y formato correcto.
-- [ ] No se cambia código de producción ni el esquema de base de datos.
-
-Es una tarea independiente de GFI-01 y GFI-02; introduce la navegación por las rutas Next.js y la lectura de contratos sin ejecutar infraestructura ni modificar seguridad.
+El trabajo vigente ya cubre estos tres objetivos. Antes de ofrecer una `good first issue` se comprobarán su vigencia, la disponibilidad de mentoría y posibles asignaciones en ClickUp. Las modificaciones de RLS, autorización o credibilidad requieren la revisión especializada del área.

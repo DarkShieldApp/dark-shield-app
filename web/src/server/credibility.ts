@@ -1,7 +1,8 @@
 import 'server-only';
+import { isUuid } from '../lib/uuid';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { createServerSupabaseClient } from './supabase';
+import { createServerSecretClient } from './supabase';
 
 /**
  * Credibilidad de reportes (HU-09/T2). Diseño y batería de casos en
@@ -38,8 +39,6 @@ export const MIN_TRUST_LEVEL = 1;
 export const MAX_TRUST_LEVEL = 100;
 
 const INPUTS_RPC = 'report_credibility_inputs';
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface RecalculateContext {
   cause:
@@ -71,8 +70,8 @@ export interface CredibilityResult {
   level: 'low' | 'medium' | 'high';
   updatedAt: string;
   /** Si es `false`, `level` es `medium` en el sentido de «indeterminado». */
-  sufficientData?: boolean;
-  factors?: CredibilityFactors;
+  sufficientData: boolean;
+  factors: CredibilityFactors;
 }
 
 /** Agregados de un reporte, en el formato de `computeCredibility`. */
@@ -110,13 +109,13 @@ export class CredibilityError extends Error {
 }
 
 export interface CredibilityServiceOptions {
-  /** Cliente ya creado; por defecto, uno sin sesión (los agregados son públicos). */
+  /** Cliente de cálculo inyectado en pruebas. La RPC requiere credenciales de servidor. */
   client?: SupabaseClient;
   logError?: (message: string, error: unknown) => void;
 }
 
-function defaultLogError(message: string, error: unknown) {
-  console.error(message, error);
+function defaultLogError(message: string) {
+  console.error(message);
 }
 
 function invalidAggregates(detail: string): CredibilityError {
@@ -253,7 +252,7 @@ function invalidInput(message: string): CredibilityError {
 }
 
 function normalizeId(reportId: unknown): string {
-  if (typeof reportId !== 'string' || !UUID_REGEX.test(reportId)) {
+  if (!isUuid(reportId)) {
     throw invalidInput('Los identificadores de reporte deben ser UUID.');
   }
   return reportId.toLowerCase();
@@ -316,7 +315,7 @@ async function fetchCredibility(
 
   let data: unknown;
   try {
-    const response = await (client ?? createServerSupabaseClient()).rpc(
+    const response = await (client ?? createServerSecretClient()).rpc(
       INPUTS_RPC,
       { report_ids: ids },
     );

@@ -5,7 +5,7 @@ import { getSupabaseConfig } from './config';
 
 let browserClient: SupabaseClient | undefined;
 
-// Share one persisted session across browser consumers.
+// La web comparte una sola sesión persistente. Los enlaces de correo se verifican explícitamente.
 export function createBrowserSupabaseClient() {
   if (browserClient) {
     return browserClient;
@@ -16,7 +16,7 @@ export function createBrowserSupabaseClient() {
     auth: {
       persistSession: true,
       autoRefreshToken: true,
-      detectSessionInUrl: true,
+      detectSessionInUrl: false,
     },
   });
 

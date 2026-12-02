@@ -11,14 +11,22 @@ import {
 } from '../lib/reports/assessments';
 import styles from './ReportAssessmentControls.module.css';
 
-export function ReportAssessmentControls({ reportId }: { reportId: string }) {
+interface ControlProps {
+  reportId: string;
+  own?: boolean | null;
+  ownershipFailed?: boolean;
+  onSaved?: () => Promise<boolean>;
+  returnTo?: string;
+}
+export function ReportAssessmentControls({ reportId, ...props }: ControlProps) {
   const auth = useAuth();
-  // Changing account/report unmounts old state; a late result cannot belong to another card/account.
+  // Cada cuenta y reporte mantienen su propio recibo.
   return (
     <AssessmentControls
-      key={`${reportId}:${auth.session?.user.id ?? 'guest'}`}
+      key={`${reportId}:${auth.sessionGeneration}`}
       reportId={reportId}
       auth={auth}
+      {...props}
     />
   );
 }
@@ -26,12 +34,18 @@ export function ReportAssessmentControls({ reportId }: { reportId: string }) {
 function AssessmentControls({
   reportId,
   auth,
-}: {
-  reportId: string;
+  own,
+  ownershipFailed,
+  onSaved,
+  returnTo = '/reports',
+}: ControlProps & {
   auth: ReturnType<typeof useAuth>;
 }) {
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<AssessmentOutcome | null>(null);
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const canAssess =
+    auth.account?.authorization.permissions.includes('assessments.submit');
   const locked = useRef(false);
   const active = useRef(true);
   useEffect(() => {
@@ -42,15 +56,24 @@ function AssessmentControls({
   }, []);
 
   async function submit(action: AssessmentAction) {
-    if (locked.current || auth.isLoading || !auth.session || auth.error) return;
+    if (locked.current || disabled) return;
     locked.current = true;
     setPending(true);
     setFeedback(null);
+    setRefreshFailed(false);
     try {
       const token = await getAccessToken();
+      if (token && token !== auth.session?.access_token)
+        throw new Error('La sesión ha cambiado.');
       if (!active.current) return;
       const outcome = await sendReportAssessment(reportId, action, token);
-      if (active.current) setFeedback(outcome);
+      if (!active.current) return;
+      setFeedback(outcome);
+      if (outcome.kind === 'error') auth.reloadAccount();
+      if (outcome.kind === 'success' && onSaved) {
+        const updated = await onSaved().catch(() => false);
+        if (active.current) setRefreshFailed(!updated);
+      }
     } catch {
       if (active.current)
         setFeedback({
@@ -68,7 +91,13 @@ function AssessmentControls({
   const needsLogin =
     !auth.session || (feedback?.kind === 'error' && feedback.requiresLogin);
   const disabled =
-    pending || auth.isLoading || !auth.session || Boolean(auth.error);
+    pending ||
+    auth.isLoading ||
+    auth.accountLoading ||
+    !canAssess ||
+    own !== false ||
+    !auth.session ||
+    Boolean(auth.error);
   return (
     <section
       className={styles.controls}
@@ -102,11 +131,38 @@ function AssessmentControls({
           : auth.isLoading
             ? 'Comprobando sesión…'
             : feedback?.kind === 'success'
-              ? `${feedback.action === 'validate' ? 'Validación' : 'Invalidación'} registrada. La credibilidad se actualizará al realizar una nueva consulta.`
+              ? `${feedback.action === 'validate' ? 'Validación' : 'Invalidación'} registrada.`
               : !auth.session
                 ? 'Inicia sesión para validar o invalidar reportes.'
-                : ''}
+                : own
+                  ? 'No puedes valorar tu propio reporte.'
+                  : !canAssess
+                    ? 'Tu cuenta no está habilitada para valorar.'
+                    : ownershipFailed
+                      ? 'No se pudo comprobar la autoría. Vuelve a abrir la consulta.'
+                      : own === null
+                        ? 'Verificando la autoría del reporte.'
+                        : ''}
       </p>
+      {refreshFailed && (
+        <p role="status">
+          La valoración se guardó. Vuelve a consultar la página para actualizar
+          su credibilidad.
+        </p>
+      )}
+      {auth.account?.authorization.permissions.includes('evidences.add') && (
+        <Link
+          className={styles.login}
+          href={
+            '/reports/' +
+            reportId +
+            '/evidences/new?' +
+            new URLSearchParams({ next: returnTo })
+          }
+        >
+          Añadir evidencias
+        </Link>
+      )}
       {auth.error ? (
         <p className={styles.error} role="alert">
           No se pudo comprobar la sesión. Inténtalo más tarde.
@@ -119,7 +175,10 @@ function AssessmentControls({
         )
       )}
       {!auth.isLoading && needsLogin && (
-        <Link className={styles.login} href="/login?next=%2Fconsulta">
+        <Link
+          className={styles.login}
+          href={'/login?next=' + encodeURIComponent(returnTo)}
+        >
           Iniciar sesión para valorar
         </Link>
       )}

@@ -1,0 +1,34 @@
+<html lang='es'>
+  <head>
+    <meta charset='utf-8' />
+    <meta name='viewport' content='width=device-width, initial-scale=1' />
+    <title>{{title}}</title>
+    <meta name='theme-color' content='#10594f' />
+    <style>
+      html {
+        color-scheme: light;
+      }
+      body {
+        margin: 0;
+        background: #f4f7f5;
+        color: #152e2b;
+        font-family: system-ui, sans-serif;
+      }
+      .api-brand {
+        padding: 1rem 1.5rem;
+        background: #103f39;
+        color: white;
+        font-weight: 700;
+      }
+      :focus-visible {
+        outline: 3px solid #995018;
+        outline-offset: 2px;
+      }
+    </style>
+    {{{redocHead}}}
+  </head>
+  <body>
+    <header class='api-brand'>Dark-Shield · Referencia HTTP</header>
+    {{{redocHTML}}}
+  </body>
+</html>

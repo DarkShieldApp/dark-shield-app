@@ -1,14 +1,20 @@
 /**
  * Subida de evidencias desde el cliente (HU-06/T3, parte 2), siguiendo el
- * flujo en dos pasos de la API de evidencias (docs/api/evidences.md):
+ * flujo en dos pasos de la API de evidencias (docs/api/openapi.yaml):
  * pedir URL firmadas, subir cada archivo directamente a Storage y confirmarlo.
  *
  * Sin React ni Supabase: recibe `fetch` y la función que da el token, y
  * notifica el estado de cada archivo para mostrar progreso, errores y
  * reintentos. La validación previa la hace `selection.ts`.
  */
+import { isUuid } from '../uuid';
 import { SupabaseConfigurationError } from '../supabase/config';
-import { EVIDENCE_ERROR_CODES, type EvidenceErrorCode } from './rules';
+import {
+  ALLOWED_EVIDENCE_TYPES,
+  EVIDENCE_MAX_FILE_BYTES,
+  EVIDENCE_ERROR_CODES,
+  type EvidenceErrorCode,
+} from './rules';
 import {
   EVIDENCE_ERROR_MESSAGES,
   type PreparedEvidenceFile,
@@ -23,6 +29,7 @@ export interface EvidenceUploadError {
 
 export type EvidenceUploadState =
   | { phase: 'requesting' | 'uploading' | 'confirming' }
+  | { phase: 'uncertain' }
   | { phase: 'done'; evidenceId: string }
   | { phase: 'error'; error: EvidenceUploadError };
 
@@ -34,11 +41,9 @@ export interface EvidenceUploadDeps {
 
 /** Mensajes para los errores que no son de un archivo concreto. */
 export const EVIDENCE_UPLOAD_MESSAGES = {
-  UNAUTHENTICATED: 'Inicia sesión como colaborador para aportar evidencias.',
+  UNAUTHENTICATED: 'Inicia sesión para aportar evidencias.',
   FORBIDDEN_INACTIVE_PROFILE:
-    'Tu cuenta de colaborador no está activa para aportar evidencias.',
-  FORBIDDEN_ROLE:
-    'Solo las cuentas con rol de colaborador pueden aportar evidencias.',
+    'Tu cuenta no está activa para aportar evidencias.',
   FORBIDDEN_MISSING_PERMISSION:
     'Tu cuenta no tiene permiso para aportar evidencias.',
   REPORT_NOT_FOUND: 'El reporte no existe o ya no está disponible.',
@@ -48,6 +53,8 @@ export const EVIDENCE_UPLOAD_MESSAGES = {
   SESSION_UNAVAILABLE: 'No se pudo comprobar tu sesión. Vuelve a intentarlo.',
   NETWORK_ERROR:
     'No hay conexión con el servidor. Comprueba tu conexión y reinténtalo.',
+  EVIDENCE_UPLOAD_MISSING:
+    'El original ya no está disponible. Puedes iniciar una nueva subida.',
   NOT_SENT:
     'No se ha enviado porque otro archivo del envío no es válido. Reinténtalo.',
   UPLOAD_FAILED: 'No se pudo subir el archivo. Reinténtalo.',
@@ -63,7 +70,7 @@ const FILE_CODES = new Set<string>(Object.values(EVIDENCE_ERROR_CODES));
 function failure(code: string, retryable: boolean): EvidenceUploadState {
   const message = FILE_CODES.has(code)
     ? EVIDENCE_ERROR_MESSAGES[code as EvidenceErrorCode]
-    : code in EVIDENCE_UPLOAD_MESSAGES
+    : Object.hasOwn(EVIDENCE_UPLOAD_MESSAGES, code)
       ? EVIDENCE_UPLOAD_MESSAGES[code as UploadMessageCode]
       : retryable
         ? EVIDENCE_UPLOAD_MESSAGES.SERVER_ERROR
@@ -71,25 +78,35 @@ function failure(code: string, retryable: boolean): EvidenceUploadState {
   return { phase: 'error', error: { code, message, retryable } };
 }
 
-interface ApiErrorBody {
-  error?: {
-    code?: string;
-    details?: { index: number | null; code: string }[];
-  };
+function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function readError(body: unknown) {
+  const error = record(body) && record(body.error) ? body.error : {};
+  const code = typeof error.code === 'string' ? error.code : undefined;
+  const details = Array.isArray(error.details)
+    ? error.details.filter(
+        (d): d is { index: number | null; code: string } =>
+          record(d) &&
+          (d.index === null || Number.isInteger(d.index)) &&
+          typeof d.code === 'string',
+      )
+    : [];
+  return { code, details };
 }
 
 /** Traduce una respuesta de error de la API a un estado de error. */
-function fromResponse(
-  status: number,
-  body: ApiErrorBody | null,
-): EvidenceUploadState {
-  const code = body?.error?.code;
-  const detail = body?.error?.details?.[0];
-  if (code === 'EVIDENCE_REJECTED' && detail)
+function fromResponse(status: number, body: unknown): EvidenceUploadState {
+  const { code, details } = readError(body);
+  const detail = details[0];
+  if (status === 400 && code === 'EVIDENCE_UPLOAD_MISSING')
+    return failure(code, true);
+  if (status === 400 && code === 'EVIDENCE_REJECTED' && detail)
     return failure(detail.code, false);
   if (status === 401) return failure('UNAUTHENTICATED', false);
   if (status === 403) {
-    if (code === 'FORBIDDEN_ROLE' || code === 'FORBIDDEN_MISSING_PERMISSION') {
+    if (code === 'FORBIDDEN_MISSING_PERMISSION') {
       return failure(code, false);
     }
     return failure('FORBIDDEN_INACTIVE_PROFILE', false);
@@ -146,7 +163,8 @@ export async function uploadEvidences(
     return states;
   }
 
-  const base = `/api/reports/${encodeURIComponent(reportId)}/evidences`;
+  const canonicalReportId = reportId.toLowerCase();
+  const base = `/api/reports/${encodeURIComponent(canonicalReportId)}/evidences`;
   const apiHeaders = {
     'content-type': 'application/json',
     authorization: `Bearer ${token}`,
@@ -170,15 +188,16 @@ export async function uploadEvidences(
     setAll(failure('NETWORK_ERROR', true));
     return states;
   }
-  const body = (await readJson(response)) as
-    | (ApiErrorBody & { uploads?: { uploadId: string; signedUrl: string }[] })
-    | null;
-
+  const body = await readJson(response);
   if (response.status !== 201) {
-    const details = body?.error?.details;
+    const { details, code } = readError(body);
     if (
-      body?.error?.code === 'EVIDENCE_REJECTED' &&
-      details?.every((d) => d.index !== null)
+      response.status === 400 &&
+      code === 'EVIDENCE_REJECTED' &&
+      details.length > 0 &&
+      details.every(
+        (d) => d.index !== null && d.index >= 0 && d.index < items.length,
+      )
     ) {
       // Rechazos de archivos concretos: el resto no se ha enviado.
       items.forEach(({ key }, index) => {
@@ -193,14 +212,25 @@ export async function uploadEvidences(
     }
     return states;
   }
-  const uploads = body?.uploads ?? [];
-  if (uploads.length !== items.length) {
+  const uploads: unknown = record(body) ? body.uploads : null;
+  if (
+    !Array.isArray(uploads) ||
+    uploads.length !== items.length ||
+    !uploads.every(
+      (upload: unknown): upload is { uploadId: string; signedUrl: string } =>
+        record(upload) &&
+        isUuid(upload.uploadId) &&
+        typeof upload.signedUrl === 'string' &&
+        /^https?:\/\//i.test(upload.signedUrl) &&
+        URL.canParse(upload.signedUrl),
+    )
+  ) {
     setAll(failure('SERVER_ERROR', true));
     return states;
   }
 
   // Pasos 2 y 3, archivo por archivo.
-  for (const [index, { key, file }] of items.entries()) {
+  for (const [index, { key, file, candidate }] of items.entries()) {
     const upload = uploads[index]!;
     set(key, { phase: 'uploading' });
     try {
@@ -230,18 +260,39 @@ export async function uploadEvidences(
         headers: apiHeaders,
         body: JSON.stringify({
           uploadId: upload.uploadId,
-          originalName: file.name,
+          originalName: candidate.name,
         }),
       });
-      const confirmed = (await readJson(confirm)) as
-        (ApiErrorBody & { evidence?: { id: string } }) | null;
-      if (confirm.status === 201 && confirmed?.evidence) {
-        set(key, { phase: 'done', evidenceId: confirmed.evidence.id });
+      const confirmed = await readJson(confirm);
+      const evidence = record(confirmed) ? confirmed.evidence : null;
+      if (
+        confirm.status === 201 &&
+        record(evidence) &&
+        isUuid(evidence.id) &&
+        isUuid(evidence.reportId) &&
+        evidence.reportId.toLowerCase() === canonicalReportId &&
+        typeof evidence.originalName === 'string' &&
+        evidence.originalName.length > 0 &&
+        ALLOWED_EVIDENCE_TYPES.some(
+          ({ mimeType }) => mimeType === evidence.mimeType,
+        ) &&
+        typeof evidence.sizeBytes === 'number' &&
+        Number.isSafeInteger(evidence.sizeBytes) &&
+        evidence.sizeBytes > 0 &&
+        evidence.sizeBytes <= EVIDENCE_MAX_FILE_BYTES &&
+        (evidence.moderationStatus === 'visible' ||
+          evidence.moderationStatus === 'hidden') &&
+        typeof evidence.createdAt === 'string' &&
+        Number.isFinite(Date.parse(evidence.createdAt))
+      ) {
+        set(key, { phase: 'done', evidenceId: evidence.id.toLowerCase() });
+      } else if (confirm.status === 201 || confirm.status >= 500) {
+        set(key, { phase: 'uncertain' });
       } else {
         set(key, fromResponse(confirm.status, confirmed));
       }
     } catch {
-      set(key, failure('NETWORK_ERROR', true));
+      set(key, { phase: 'uncertain' });
     }
   }
   return states;

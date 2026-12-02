@@ -1,4 +1,5 @@
 import 'client-only';
+import { isUuid } from '../uuid';
 
 export type AssessmentAction = 'validate' | 'invalidate';
 export type AssessmentOutcome =
@@ -43,16 +44,12 @@ const failures: Record<string, { status: number; message: string }> = {
 };
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
-const isUuid = (value: unknown): value is string =>
-  typeof value === 'string' &&
-  value.length === 36 &&
-  /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
 const failure = (
   message: string,
   requiresLogin = false,
 ): AssessmentOutcome => ({ kind: 'error', message, requiresLogin });
 
-/** One POST only. An uncertain response must never trigger an automatic retry. */
+/** Un resultado incierto conserva el aviso y requiere una decisión de la persona que valora. */
 export async function sendReportAssessment(
   reportId: string,
   action: AssessmentAction,

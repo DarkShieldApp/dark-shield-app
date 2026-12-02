@@ -40,7 +40,7 @@ Si experimentas o presencias una infracción, puedes comunicarla de forma confid
 
 Si es posible, incluye una descripción de lo ocurrido, cuándo y dónde, las personas implicadas, enlaces o evidencias pertinentes y un medio seguro para responderte. Solo se solicitará información necesaria para tramitar el incidente. La falta de algún dato no impide comunicarlo.
 
-Las vulnerabilidades técnicas y los incidentes de privacidad del producto se comunican por el [canal de seguridad](CONTRIBUTING.md#seguridad-y-privacidad), no mediante una denuncia pública. Si existe además acoso u otra infracción de conducta, pueden activarse ambos procedimientos coordinadamente.
+Las vulnerabilidades técnicas y los incidentes de privacidad del producto se comunican por el [canal de seguridad](SECURITY.md), no mediante una denuncia pública. Si existe además acoso u otra infracción de conducta, pueden activarse ambos procedimientos coordinadamente.
 
 ## 6. Gestión de denuncias
 

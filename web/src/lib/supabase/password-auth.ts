@@ -23,7 +23,6 @@ type PasswordAuthClient = {
     ): Promise<{ error: Error | null }>;
     updateUser(attributes: {
       password: string;
-      data: { username: string };
     }): Promise<{ error: Error | null }>;
   };
 };
@@ -76,7 +75,9 @@ export async function registerWithPassword(
   });
 
   if (error) {
-    throw error;
+    throw new Error(
+      'No se pudo completar la solicitud. Comprueba los datos e inténtalo de nuevo.',
+    );
   }
 }
 
@@ -92,28 +93,18 @@ export async function requestPasswordReset(
   });
 
   if (error) {
-    throw error;
+    throw new Error(
+      'No se pudo completar la solicitud. Comprueba los datos e inténtalo de nuevo.',
+    );
   }
 }
 
-export async function updatePasswordAndUsername(
-  username: string,
+export async function updatePassword(
   password: string,
-  client: PasswordAuthClient = createBrowserSupabaseClient(),
+  client: Pick<PasswordAuthClient, 'auth'>,
 ): Promise<void> {
-  const normalizedUsername = normalizeUsername(username);
-  if (!normalizedUsername) {
-    throw new Error('Usa un nombre de usuario de 3 a 30 letras, números o _.');
-  }
-
-  const { error } = await client.auth.updateUser({
-    password,
-    data: { username: normalizedUsername },
-  });
-
-  if (error) {
-    throw error;
-  }
+  const { error } = await client.auth.updateUser({ password });
+  if (error) throw new Error('No se pudo actualizar la contraseña.');
 }
 
 export async function signInWithPassword(
@@ -175,6 +166,8 @@ export async function signInWithPassword(
   });
 
   if (error) {
-    throw error;
+    throw new Error(
+      'No se pudo completar la solicitud. Comprueba los datos e inténtalo de nuevo.',
+    );
   }
 }

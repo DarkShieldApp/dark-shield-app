@@ -1,17 +1,16 @@
 # Reporte de pruebas y métricas de calidad (T-CTRL-02)
 
-| Campo             | Valor                                                        |
-| ----------------- | ------------------------------------------------------------ |
-| Tarea de control  | T-CTRL-02 — Calcular cobertura y defectos detectados         |
-| Periodo           | Sprint 1, semana 1 (9–15/11/2026)                            |
-| Fecha de medición | 13/11/2026                                                   |
-| Commit medido     | `27dff0c` (`main`)                                           |
-| Entorno           | Node.js 24.22.1, npm 11.19.1, Supabase CLI 3.1.0, Windows 11 |
-| Responsable       | Sergio Fernández                                             |
-| Revisor           | Ignacio García                                               |
+| Campo             | Valor                                                                                 |
+| ----------------- | ------------------------------------------------------------------------------------- |
+| Tarea de control  | T-CTRL-02 — Calcular cobertura y defectos detectados                                  |
+| Periodo           | Sprint 1, semana 1 (9–15/11/2026)                                                     |
+| Fecha de medición | 13/11/2026                                                                            |
+| Commit medido     | [`27dff0c`](https://github.com/DarkShieldApp/dark-shield-app/commit/27dff0c) (`main`) |
+| Entorno           | Node.js 24.22.1, npm 11.19.1, Supabase CLI 3.1.0, Windows 11                          |
+| Responsable       | Sergio Fernández                                                                      |
+| Revisor           | Ignacio García                                                                        |
 
-Las cifras de este informe proceden de una ejecución local sobre el commit indicado.
-No acreditan una ejecución de GitHub Actions ni de SonarQube.
+El 13/11 se midieron 75 líneas instrumentadas en la copia local del commit indicado. El informe distingue esa cobertura de las comprobaciones SQL y del análisis SonarQube. El denominador de DDP requiere HU revisadas.
 
 ## 1. Comandos ejecutados
 
@@ -151,4 +150,4 @@ partes sin instrumentar) y no incluye `web/scripts/lib`.
 - Las pruebas pgTAP (192 aserciones) respaldan la integridad y la RLS de perfiles y
   roles, sin efecto sobre el % CPA.
 
-**Siguiente medición semanal:** 20/11/2026 (semana 2 del Sprint 1, 16–22/11/2026).
+**Calendario y cierre.** La segunda medición semanal estaba prevista para el 20/11/2026. No consta una ejecución ese día. El [informe de cierre](informe-seguimiento-sprint.md#6-verificación-técnica) recoge la comprobación independiente del 22/11 sobre otro commit y otro ámbito instrumentado.

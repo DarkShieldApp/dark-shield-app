@@ -8,53 +8,36 @@ import {
   EVIDENCE_SIGNATURE_BYTES,
   EVIDENCE_STORAGE_EXTENSIONS,
   validateEvidenceDeclaration,
+  isValidEvidenceName,
   validateEvidenceFile,
   type EvidenceBatchError,
   type EvidenceKind,
 } from '../lib/evidences/rules';
-import { SupabaseConfigurationError } from '../lib/supabase/config';
-import { recalculateReportCredibility } from './credibility';
-import { reencodeEvidenceImage } from './evidence-images';
 import {
-  createAuthenticatedSupabaseClient,
-  decodeCursor,
-  encodeCursor,
-} from './reports';
+  EvidenceApiError,
+  authorize,
+  checkReadError,
+  type RequestContext,
+} from './evidence-access';
+import { recalculateReportCredibility } from './credibility';
+import { createServerSecretClient } from './supabase';
+import { reencodeEvidenceImage } from './evidence-images';
+
+import { isUuid } from '../lib/uuid';
+import { decodeCursor, encodeCursor } from './cursor';
 
 /**
  * Evidencias de reportes (HU-06/T4). Contrato en docs/domain-design.md y
- * docs/api/evidences.md. Se trabaja siempre como `authenticated` con el token
- * Bearer del usuario: la autorización la decide la RLS de la tabla y del
- * bucket, y los POST exigen además el permiso `evidences.add` (HU-06/CA1);
- * este módulo valida, recodifica y compensa los fallos.
+ * docs/api/openapi.yaml. El Bearer identifica al usuario. Solo el servidor
+ * publica la copia recodificada y la RPC revalida el permiso al confirmar.
  */
 export const EVIDENCE_BUCKET = 'report-evidences';
 
 /** Caducidad de las URL firmadas de lectura (rango acordado: 60 s a 5 min). */
 export const EVIDENCE_SIGNED_URL_SECONDS = 120;
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DEFAULT_LIST_LIMIT = 20;
 const MAX_LIST_LIMIT = 50;
-
-export class EvidenceApiError extends Error {
-  readonly status: number;
-  readonly code: string;
-  readonly details?: EvidenceBatchError[];
-
-  constructor(
-    status: number,
-    code: string,
-    message: string,
-    details?: EvidenceBatchError[],
-  ) {
-    super(message);
-    this.name = 'EvidenceApiError';
-    this.status = status;
-    this.code = code;
-    this.details = details;
-  }
-}
 
 export interface EvidenceResource {
   id: string;
@@ -74,13 +57,14 @@ export interface EvidenceListItem extends EvidenceResource {
 export interface EvidenceServiceOptions {
   /** Cliente ya creado (pruebas); por defecto, uno sin privilegios con el token. */
   client?: SupabaseClient;
+  writer?: SupabaseClient;
   reencode?: (bytes: Uint8Array, kind: EvidenceKind) => Promise<Uint8Array>;
   newId?: () => string;
   now?: () => Date;
   logError?: (message: string, error: unknown) => void;
   /**
    * Recálculo de la credibilidad tras guardar (HU-06/T5); por defecto,
-   * `recalculateReportCredibility` (HU-09/T2) con el cliente de la petición.
+   * `recalculateReportCredibility` (HU-09/T2) con el lector de agregados del servidor.
    */
   recalculateCredibility?: typeof recalculateReportCredibility;
   /**
@@ -88,11 +72,6 @@ export interface EvidenceServiceOptions {
    * se registra y no cambia la respuesta.
    */
   onEvidenceSaved?: (evidence: EvidenceResource) => Promise<void>;
-}
-
-interface RequestContext {
-  reportId: string;
-  accessToken: string | null;
 }
 
 interface BodyContext extends RequestContext {
@@ -117,8 +96,7 @@ interface EvidenceRow {
 const RESOURCE_COLUMNS =
   'id, report_id, original_name, mime_type, size_bytes, moderation_status, created_at';
 
-const defaultLogError = (message: string, error: unknown) =>
-  console.error(message, error);
+const defaultLogError = (message: string) => console.error(message);
 
 function rejected(details: EvidenceBatchError[]): EvidenceApiError {
   return new EvidenceApiError(
@@ -147,11 +125,6 @@ const persistenceFailed = () =>
     'No se pudo completar la operación en la base de datos.',
   );
 
-export function extractBearerToken(header: string | null): string | null {
-  const match = /^Bearer\s+(.+)$/i.exec(header?.trim() ?? '');
-  return match?.[1]?.trim() || null;
-}
-
 function toResource(row: EvidenceRow): EvidenceResource {
   return {
     id: row.id,
@@ -162,105 +135,6 @@ function toResource(row: EvidenceRow): EvidenceResource {
     moderationStatus: row.moderation_status,
     createdAt: row.created_at,
   };
-}
-
-/**
- * Sesión (401); si se exige, perfil activo (403) y permiso `evidences.add`
- * (403); y reporte legible (404), en este orden. Devuelve el cliente que se usará en el resto de la operación.
- */
-async function authorize(
-  { reportId, accessToken }: RequestContext,
-  options: EvidenceServiceOptions,
-  requireActiveProfile: boolean,
-): Promise<{ client: SupabaseClient; userId: string }> {
-  const token = accessToken?.trim();
-  const unauthenticated = new EvidenceApiError(
-    401,
-    'UNAUTHENTICATED',
-    'Sesión no válida o caducada.',
-  );
-  if (!token) throw unauthenticated;
-
-  const client = options.client ?? createAuthenticatedSupabaseClient(token);
-  const { data, error } = await client.auth.getUser(token);
-  if (error || !data.user) throw unauthenticated;
-  const userId = data.user.id;
-
-  if (requireActiveProfile) {
-    const { data: profile, error: profileError } = await client
-      .from('profiles')
-      .select('id, is_active, role_code')
-      .eq('id', userId)
-      .maybeSingle();
-    if (profileError) {
-      throw new EvidenceApiError(
-        500,
-        'PROFILE_LOOKUP_FAILED',
-        'No se pudo comprobar el estado del perfil.',
-      );
-    }
-    if (!profile?.is_active) {
-      throw new EvidenceApiError(
-        403,
-        'FORBIDDEN_INACTIVE_PROFILE',
-        'Tu cuenta de colaborador no está activa para aportar evidencias.',
-      );
-    }
-    if (profile.role_code !== 'collaborator') {
-      throw new EvidenceApiError(
-        403,
-        'FORBIDDEN_ROLE',
-        'Solo las cuentas con rol de colaborador pueden aportar evidencias.',
-      );
-    }
-
-    // HU-06/CA1: la RPC de HU-14/T3 deriva el sujeto de auth.uid() y lee la
-    // matriz vigente; no se deduce el permiso a partir de role_code.
-    const { data: effective, error: permissionError } =
-      await client.rpc('my_permissions');
-    if (permissionError) {
-      throw new EvidenceApiError(
-        500,
-        'PERMISSION_LOOKUP_FAILED',
-        'No se pudieron comprobar los permisos.',
-      );
-    }
-    const permissions = (effective as { permissions?: unknown } | null)
-      ?.permissions;
-    if (
-      !Array.isArray(permissions) ||
-      !permissions.every((permission) => typeof permission === 'string') ||
-      !permissions.includes('evidences.add')
-    ) {
-      throw new EvidenceApiError(
-        403,
-        'FORBIDDEN_MISSING_PERMISSION',
-        'No tienes permiso para aportar evidencias.',
-      );
-    }
-  }
-
-  const notFound = new EvidenceApiError(
-    404,
-    'REPORT_NOT_FOUND',
-    'El reporte no existe o no está disponible.',
-  );
-  if (!UUID.test(reportId)) throw notFound;
-  const { data: report, error: reportError } = await client
-    .from('reports')
-    .select('id')
-    .eq('id', reportId)
-    .maybeSingle();
-  if (reportError) {
-    throw new EvidenceApiError(
-      500,
-      'REPORT_LOOKUP_FAILED',
-      'No se pudo comprobar el reporte.',
-    );
-  }
-  if (!report) throw notFound;
-
-  return { client, userId };
 }
 
 async function readObjectBody(
@@ -283,10 +157,12 @@ async function removeObjects(
   paths: string[],
   logError: (message: string, error: unknown) => void,
 ) {
-  const { error } = await client.storage.from(EVIDENCE_BUCKET).remove(paths);
-  // Las rutas no contienen datos personales: UUID de usuario, reporte y objeto.
-  if (error)
-    logError(`No se pudieron borrar los objetos ${paths.join(', ')}`, error);
+  try {
+    const { error } = await client.storage.from(EVIDENCE_BUCKET).remove(paths);
+    if (error) throw error;
+  } catch {
+    logError('No se pudo completar la limpieza de la subida.', null);
+  }
 }
 
 function objectPath(
@@ -310,7 +186,7 @@ export async function requestEvidenceUploads(
     signedUrl: string;
   }[];
 }> {
-  const { client, userId } = await authorize(context, options, true);
+  const { client, userId, reportId } = await authorize(context, options, true);
   const body = await readObjectBody(context.readBody);
   const files = body.files;
   if (!Array.isArray(files) || files.length === 0) {
@@ -334,7 +210,7 @@ export async function requestEvidenceUploads(
       );
     }
     return {
-      name: record.name.normalize('NFC'),
+      name: record.name,
       type: record.type,
       size: record.size,
     };
@@ -351,13 +227,15 @@ export async function requestEvidenceUploads(
 
   // Cuenta todas sus evidencias del reporte (la RLS le deja ver las suyas,
   // también ocultas). El trigger de la base de datos es la garantía final.
-  const { count, error: countError } = await client
-    .from('report_evidences')
-    .select('id', { count: 'exact', head: true })
-    .eq('report_id', context.reportId)
-    .eq('uploaded_by', userId);
-  if (countError) throw persistenceFailed();
-  if ((count ?? 0) + kinds.length > EVIDENCE_MAX_FILES) {
+  const {
+    data: count,
+    error: countError,
+    status: countStatus,
+  } = await client.rpc('my_evidence_count', { report: reportId });
+  if (countError) checkReadError(countError, countStatus);
+  if (countError || !Number.isInteger(count) || count < 0)
+    throw persistenceFailed();
+  if (count + kinds.length > EVIDENCE_MAX_FILES) {
     throw rejected([{ index: null, code: 'EVIDENCE_TOO_MANY' }]);
   }
 
@@ -366,8 +244,9 @@ export async function requestEvidenceUploads(
   const uploads = [];
   for (const kind of kinds) {
     const uploadId = newId();
-    const path = objectPath(userId, context.reportId, uploadId, kind);
+    const path = objectPath(userId, reportId, uploadId, kind);
     const { data, error } = await bucket.createSignedUploadUrl(path);
+    if (error) checkStorageError(error);
     if (error || !data) throw storageFailed();
     uploads.push({
       uploadId,
@@ -387,6 +266,12 @@ function kindFromName(name: string): EvidenceKind | null {
   return type?.kind ?? null;
 }
 
+function checkStorageError(error: { status?: number; statusCode?: string }) {
+  const status = Number(error.statusCode ?? error.status);
+  if (status === 401 || status === 429 || status >= 502)
+    checkReadError({}, status);
+}
+
 function isNotFound(error: unknown): boolean {
   const { status, statusCode, message } = error as {
     status?: number;
@@ -401,16 +286,16 @@ function isNotFound(error: unknown): boolean {
 /**
  * Paso 3 del contrato: comprueba el objeto subido con sus bytes reales, guarda
  * una copia recodificada sin metadatos, registra la evidencia y borra el
- * original. Ante cualquier fallo, borra lo que haya guardado.
+ * original. Si el resultado de la transacción es ambiguo, conserva la copia definitiva.
  */
 export async function confirmEvidence(
   context: BodyContext,
   options: EvidenceServiceOptions = {},
 ): Promise<{ evidence: EvidenceResource }> {
-  const { client, userId } = await authorize(context, options, true);
+  const { client, userId, reportId } = await authorize(context, options, true);
   const logError = options.logError ?? defaultLogError;
   const body = await readObjectBody(context.readBody);
-  if (typeof body.uploadId !== 'string' || !UUID.test(body.uploadId)) {
+  if (typeof body.uploadId !== 'string' || !isUuid(body.uploadId)) {
     throw invalidRequest(
       '"uploadId" debe ser el UUID devuelto al pedir la subida.',
     );
@@ -421,6 +306,8 @@ export async function confirmEvidence(
     );
   }
   const name = body.originalName.normalize('NFC');
+  if (!isValidEvidenceName(name))
+    throw rejected([{ index: 0, code: 'EVIDENCE_NAME_INVALID' }]);
   const declaredKind = kindFromName(name);
   if (!declaredKind)
     throw rejected([{ index: 0, code: 'EVIDENCE_TYPE_NOT_ALLOWED' }]);
@@ -428,19 +315,20 @@ export async function confirmEvidence(
   const bucket = client.storage.from(EVIDENCE_BUCKET);
   const rawPath = objectPath(
     userId,
-    context.reportId,
-    body.uploadId,
+    reportId,
+    body.uploadId.toLowerCase(),
     declaredKind,
   );
   const { data: blob, error: downloadError } = await bucket.download(rawPath);
   if (downloadError || !blob) {
-    if (isNotFound(downloadError)) {
+    if (!downloadError || isNotFound(downloadError)) {
       throw new EvidenceApiError(
         400,
         'EVIDENCE_UPLOAD_MISSING',
         'No se encontró el archivo subido para esta evidencia.',
       );
     }
+    checkStorageError(downloadError);
     throw storageFailed();
   }
 
@@ -479,27 +367,29 @@ export async function confirmEvidence(
     throw await fail(rejected([{ index: 0, code: recheck.code }]));
 
   const evidenceId = (options.newId ?? randomUUID)();
-  const finalPath = objectPath(userId, context.reportId, evidenceId, kind);
-  const { error: uploadError } = await bucket.upload(finalPath, cleaned, {
-    contentType: mimeType,
-    upsert: false,
-  });
+  const finalPath = `verified/${reportId}/${evidenceId}.${EVIDENCE_STORAGE_EXTENSIONS[kind]}`;
+  const writer = options.writer ?? createServerSecretClient();
+  const { error: uploadError } = await writer.storage
+    .from(EVIDENCE_BUCKET)
+    .upload(finalPath, cleaned, {
+      contentType: mimeType,
+      upsert: false,
+    });
   if (uploadError) throw await fail(storageFailed());
 
-  const { data: row, error: insertError } = await client
-    .from('report_evidences')
-    .insert({
-      id: evidenceId,
-      report_id: context.reportId,
-      uploaded_by: userId,
-      storage_path: finalPath,
-      original_name: name,
-      mime_type: mimeType,
-      size_bytes: cleaned.byteLength,
-      sha256: createHash('sha256').update(cleaned).digest('hex'),
-    })
-    .select(RESOURCE_COLUMNS)
-    .single<EvidenceRow>();
+  const { data: row, error: insertError } = await writer.rpc(
+    'confirm_verified_evidence',
+    {
+      evidence_id: evidenceId,
+      report: reportId,
+      actor: userId,
+      object_name: finalPath,
+      original: name,
+      mime: mimeType,
+      bytes: cleaned.byteLength,
+      digest: createHash('sha256').update(cleaned).digest('hex'),
+    },
+  );
   if (insertError || !row) {
     const { code, message } = (insertError ?? {}) as {
       code?: string;
@@ -515,10 +405,33 @@ export async function confirmEvidence(
               'Esta imagen ya está asociada al reporte.',
             )
           : persistenceFailed();
-    throw await fail(error, [finalPath, rawPath]);
+    // Un fallo de transporte puede llegar después del commit. Solo compensamos
+    // el objeto definitivo cuando PostgreSQL ha rechazado la transacción.
+    if (code && /^[0-9A-Z]{5}$/.test(code))
+      await removeObjects(writer, [finalPath], logError);
+    throw await fail(
+      code === '42501'
+        ? new EvidenceApiError(
+            403,
+            'FORBIDDEN_MISSING_PERMISSION',
+            'No tienes permiso para aportar evidencias.',
+          )
+        : error,
+    );
   }
 
   await removeObjects(client, [rawPath], logError);
+  if (
+    row.id !== evidenceId ||
+    row.report_id !== reportId ||
+    row.original_name !== name ||
+    row.mime_type !== mimeType ||
+    row.size_bytes !== cleaned.byteLength ||
+    row.moderation_status !== 'visible' ||
+    typeof row.created_at !== 'string' ||
+    !Number.isFinite(Date.parse(row.created_at))
+  )
+    throw persistenceFailed();
   const evidence = toResource(row);
 
   // HU-06/T5: recalcula la credibilidad del reporte. Solo se llega aquí si la
@@ -528,7 +441,7 @@ export async function confirmEvidence(
     await (options.recalculateCredibility ?? recalculateReportCredibility)(
       evidence.reportId,
       { cause: 'evidence_added', triggerId: evidence.id },
-      { client, logError },
+      { logError },
     );
   } catch {
     // Ya registrado; la respuesta no cambia.
@@ -549,7 +462,7 @@ export async function listReportEvidences(
   context: ListContext,
   options: EvidenceServiceOptions = {},
 ): Promise<{ items: EvidenceListItem[]; nextCursor: string | null }> {
-  const { client } = await authorize(context, options, false);
+  const { client, reportId } = await authorize(context, options, false);
 
   let limit = DEFAULT_LIST_LIMIT;
   const rawLimit = context.searchParams.get('limit')?.trim();
@@ -574,7 +487,7 @@ export async function listReportEvidences(
   let query = client
     .from('report_evidences')
     .select(`${RESOURCE_COLUMNS}, storage_path`)
-    .eq('report_id', context.reportId)
+    .eq('report_id', reportId)
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
     .limit(limit + 1);
@@ -583,8 +496,11 @@ export async function listReportEvidences(
       `created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`,
     );
   }
-  const { data, error } = await query;
-  if (error) throw persistenceFailed();
+  const { data, error, status } = await query;
+  if (error) {
+    checkReadError(error, status);
+    throw persistenceFailed();
+  }
 
   const rows = (data ?? []) as EvidenceRow[];
   const page = rows.slice(0, limit);
@@ -599,6 +515,7 @@ export async function listReportEvidences(
       page.map((row) => row.storage_path ?? ''),
       EVIDENCE_SIGNED_URL_SECONDS,
     );
+  if (signError) checkStorageError(signError);
   if (signError || !signed) throw storageFailed();
 
   const now = (options.now ?? (() => new Date()))();
@@ -606,57 +523,11 @@ export async function listReportEvidences(
     now.getTime() + EVIDENCE_SIGNED_URL_SECONDS * 1000,
   ).toISOString();
   return {
-    items: page.map((row, index) => ({
-      ...toResource(row),
-      url: signed[index]?.signedUrl ?? '',
-      urlExpiresAt,
-    })),
+    items: page.map((row, index) => {
+      const url = signed[index]?.signedUrl;
+      if (!url) throw storageFailed();
+      return { ...toResource(row), url, urlExpiresAt };
+    }),
     nextCursor,
   };
-}
-
-/** Ejecuta una operación y la traduce al formato de respuesta de la API. */
-export async function runEvidenceOperation(
-  successStatus: number,
-  operation: () => Promise<unknown>,
-  logError: (message: string, error: unknown) => void = defaultLogError,
-): Promise<{ status: number; body: unknown }> {
-  try {
-    return { status: successStatus, body: await operation() };
-  } catch (error) {
-    if (error instanceof EvidenceApiError) {
-      return {
-        status: error.status,
-        body: {
-          error: {
-            code: error.code,
-            message: error.message,
-            ...(error.details ? { details: error.details } : {}),
-          },
-        },
-      };
-    }
-    if (error instanceof SupabaseConfigurationError) {
-      return {
-        status: 503,
-        body: {
-          error: {
-            code: 'SERVICE_UNAVAILABLE',
-            message:
-              'El servicio de base de datos no está configurado en el servidor.',
-          },
-        },
-      };
-    }
-    logError('Error inesperado en la API de evidencias', error);
-    return {
-      status: 500,
-      body: {
-        error: {
-          code: 'INTERNAL_ERROR',
-          message: 'Error inesperado al procesar la evidencia.',
-        },
-      },
-    };
-  }
 }

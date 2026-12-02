@@ -1,9 +1,10 @@
+import { PRIVATE_HEADERS } from '../../../../../server/http';
 import { NextResponse } from 'next/server';
+import { extractBearerToken } from '../../../../../server/session';
+import { runEvidenceOperation } from '../../../../../server/evidence-access';
 import {
   confirmEvidence,
-  extractBearerToken,
   listReportEvidences,
-  runEvidenceOperation,
 } from '../../../../../server/evidences';
 
 interface RouteContext {
@@ -20,7 +21,10 @@ export async function POST(request: Request, { params }: RouteContext) {
       readBody: () => request.json(),
     }),
   );
-  return NextResponse.json(body, { status });
+  return NextResponse.json(body, {
+    status,
+    headers: PRIVATE_HEADERS,
+  });
 }
 
 // Evidencias legibles del reporte, con URL firmadas de lectura.
@@ -33,5 +37,8 @@ export async function GET(request: Request, { params }: RouteContext) {
       searchParams: new URL(request.url).searchParams,
     }),
   );
-  return NextResponse.json(body, { status });
+  return NextResponse.json(body, {
+    status,
+    headers: PRIVATE_HEADERS,
+  });
 }
