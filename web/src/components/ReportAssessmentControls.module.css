@@ -1,7 +1,7 @@
 .controls {
-  border-top: 1px solid #e5ecea;
+  border-top: 1px solid var(--line);
   padding-top: 12px;
-  font-size: 12px;
+  font-size: 0.94rem;
   line-height: 1.5;
 }
 .actions {
@@ -12,10 +12,10 @@
 .actions button {
   min-height: 44px;
   padding: 8px 14px;
-  border: 1px solid #167c72;
+  border: 1px solid var(--brand);
   border-radius: 6px;
-  background: #fff;
-  color: #145e56;
+  background: var(--surface);
+  color: var(--brand);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -25,29 +25,29 @@
 }
 .actions button:disabled {
   border-color: #a2b3af;
-  color: #536964;
+  color: var(--muted);
   background: #edf1f0;
   cursor: not-allowed;
 }
 .actions button:focus-visible,
 .login:focus-visible {
-  outline: 3px solid #167c72;
+  outline: 3px solid var(--brand);
   outline-offset: 3px;
 }
 .status {
-  color: #3f5552;
+  color: var(--muted);
   margin: 8px 0 0;
 }
 .status:empty {
   margin: 0;
 }
 .error {
-  color: #a3261d;
+  color: var(--error);
   margin: 8px 0;
 }
 .login {
   display: inline-block;
-  color: #145e56;
+  color: var(--brand);
   padding: 8px 0;
   text-underline-offset: 3px;
 }

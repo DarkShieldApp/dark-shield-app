@@ -1,0 +1,96 @@
+.bar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.inner {
+  max-width: 1160px;
+  margin: auto;
+  padding: 0 42px;
+  display: flex;
+  align-items: center;
+  gap: 42px;
+  min-height: 76px;
+}
+.brand,
+.nav a,
+.account a {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink);
+  text-decoration: none;
+}
+.brand {
+  gap: 9px;
+  font-size: 1.38rem;
+  letter-spacing: -0.065em;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.brand svg {
+  width: 32px;
+  height: 36px;
+  color: var(--brand);
+}
+.nav {
+  display: flex;
+  gap: 24px;
+  align-self: stretch;
+}
+.nav a {
+  font-size: 0.94rem;
+  font-weight: 600;
+  border-bottom: 3px solid transparent;
+  padding: 8px 0 5px;
+}
+.nav a[aria-current='page'] {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+.account {
+  margin-left: auto;
+  max-width: 38%;
+  min-width: 0;
+  font-size: 0.9rem;
+}
+.account a {
+  max-width: 100%;
+  color: var(--brand);
+  gap: 7px;
+  min-height: 44px;
+  font-weight: 650;
+}
+.account a span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.account svg {
+  width: 20px;
+  flex-shrink: 0;
+}
+.nav a:hover,
+.account a:hover {
+  text-decoration: underline;
+}
+@media (max-width: 760px) {
+  .inner {
+    padding: 10px 18px 0;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 8px;
+  }
+  .account {
+    grid-area: 1/2;
+    max-width: none;
+  }
+  .nav {
+    grid-column: 1/-1;
+    min-height: 46px;
+  }
+  .brand {
+    font-size: 1.2rem;
+  }
+  .brand svg {
+    width: 27px;
+  }
+}

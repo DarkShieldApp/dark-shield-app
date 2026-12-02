@@ -5,8 +5,8 @@ export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   manifestVersion: 3,
   manifest: {
-    name: 'DarkShield',
-    description: 'Extensión de DarkShield en desarrollo.',
+    name: 'Dark-Shield',
+    description: 'Extensión de Dark-Shield en desarrollo.',
   },
   webExt: {
     disabled: true,

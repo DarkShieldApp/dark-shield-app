@@ -30,6 +30,8 @@ jobs:
         run: npm ci
       - name: Formato, lint, tipos y compilación
         run: npm run check
+      - name: Validar y generar documentación HTTP
+        run: npm run docs:api:lint && npm run docs:api:build
       - name: Pruebas y cobertura
         run: npm run test:coverage
 
@@ -55,14 +57,7 @@ jobs:
         run: |
           test -n "$(find supabase/migrations -name '*.sql' -print -quit)"
           test -n "$(find supabase/tests -name '*.test.sql' -print -quit)"
-      - name: Iniciar Supabase local y aplicar migraciones
-        # Fresh runner: start applies every migration to a new PostgreSQL 17 DB.
-        # Avoid logging even the disposable local API keys printed by start.
-        run: npx --no-install supabase start --exclude studio,postgres-meta,mailpit > "$RUNNER_TEMP/supabase-start.log" 2>&1
-      - name: Pruebas PostgreSQL y RLS
-        run: npm run test:db
-      - name: Flujo E2E de validaciones HU-08/T8
-        run: npm run test:assessments:e2e --workspace @darkshield/web
-      - name: Detener Supabase local
-        if: always()
-        run: npx --no-install supabase stop
+      - name: Instalar Chromium y Firefox para Playwright
+        run: npx --no-install playwright install --with-deps chromium firefox
+      - name: PostgreSQL, integración y navegador en un proyecto desechable
+        run: npm run test:local

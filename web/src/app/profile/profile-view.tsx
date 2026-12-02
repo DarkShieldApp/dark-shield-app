@@ -3,7 +3,7 @@ import type { ProfileData } from './profile-data';
 import { getAllowedActions } from './permission-actions';
 import styles from './profile.module.css';
 
-// HU-10/T3: Render profile data and effective permissions.
+// HU-10/T3: Muestra el perfil y sus permisos efectivos.
 
 const roleNames: Record<RoleCode, string> = {
   collaborator: 'Colaborador',
@@ -18,19 +18,15 @@ type ProfileViewProps = {
 export default function ProfileView({ data }: ProfileViewProps) {
   const { profile, authorization } = data;
 
-  const displayName = profile.display_name ?? 'Usuario';
+  const displayName = profile.username ?? 'Sin nombre de usuario';
   const roleName = roleNames[authorization.roleCode];
-  const trustLevel = profile.trust_level;
+  const trustLevel = profile.trustLevel;
   const allowedActions = getAllowedActions(authorization);
 
   return (
-    <main className={styles.container}>
+    <div className={styles.container}>
       <section className={styles.profileCard}>
         <header className={styles.header}>
-          <div className={styles.avatar} aria-hidden="true">
-            {displayName.charAt(0).toUpperCase()}
-          </div>
-
           <div>
             <h1 className={styles.title}>Mi perfil</h1>
             <p className={styles.username}>{displayName}</p>
@@ -74,12 +70,17 @@ export default function ProfileView({ data }: ProfileViewProps) {
           </div>
 
           <p className={styles.description}>
-            Tu nivel de confianza refleja tu puntuación dentro de Dark-Shield.
+            La confianza del perfil interviene en la elegibilidad y el peso de
+            tus valoraciones.
           </p>
         </div>
 
         <div className={styles.actionsSection}>
           <h2 className={styles.sectionTitle}>Acciones permitidas</h2>
+          <p>
+            Las asignaciones del rol y la confianza vigente determinan si puedes
+            valorar. Cada reporte comprueba además la autoría.
+          </p>
 
           {allowedActions.length > 0 ? (
             <ul className={styles.actionsList}>
@@ -96,6 +97,6 @@ export default function ProfileView({ data }: ProfileViewProps) {
           )}
         </div>
       </section>
-    </main>
+    </div>
   );
 }

@@ -1,9 +1,9 @@
 import type {
   EffectivePermissions,
   PermissionCode,
-} from '../../server/authorization';
+} from '../../lib/auth/permissions';
 
-// HU-10/T2: Map effective permissions to user-readable actions.
+// HU-10/T2: las etiquetas corresponden a los permisos efectivos del perfil.
 
 export type AllowedAction = {
   code: PermissionCode;
