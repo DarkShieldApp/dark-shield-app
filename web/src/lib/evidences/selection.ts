@@ -74,7 +74,12 @@ export async function readEvidenceCandidate(
   const head = new Uint8Array(
     await file.slice(0, EVIDENCE_SIGNATURE_BYTES).arrayBuffer(),
   );
-  return { name, type: file.type, size: file.size, head };
+  return {
+    name: name.normalize('NFC'),
+    type: file.type,
+    size: file.size,
+    head,
+  };
 }
 
 function selectionKey(file: Blob, candidate: EvidenceCandidate): string {
@@ -169,10 +174,7 @@ export function removeFromEvidenceSelection<F extends Blob>(
     : classify(entries.map(toEntry));
 }
 
-/**
- * Archivos que se enviarían y su validación como lote, igual que hará el
- * servidor. La subida HTTP no existe todavía: depende de HU-06/T1 y HU-11.
- */
+/** Valida el lote de archivos aceptados que la persona ha seleccionado. */
 export function evidenceSubmission<F extends Blob>(
   selection: EvidenceSelection<F>,
 ): { files: F[]; batch: EvidenceBatchResult } {

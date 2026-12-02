@@ -1,3 +1,4 @@
+import { PRIVATE_HEADERS as headers } from './http';
 import 'server-only';
 
 import { checkAssessmentAuthorization } from './assessment-authorization';
@@ -5,11 +6,9 @@ import { recalculateReportCredibility } from './credibility';
 import {
   createAuthenticatedSupabaseClient,
   extractBearerToken,
-  isPostgrestAuthenticationError,
 } from './session';
 
-const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
-const headers = { 'Cache-Control': 'private, no-store' };
+import { isUuid } from '../lib/uuid';
 const errors = {
   INVALID_INPUT: [400, 'La petición de valoración no es válida.'],
   UNAUTHENTICATED: [401, 'Se requiere una sesión válida.'],
@@ -28,14 +27,11 @@ function failure(code: ErrorCode) {
   const [status, message] = errors[code];
   return Response.json({ error: { code, message } }, { status, headers });
 }
-function isUuid(value: unknown): value is string {
-  return typeof value === 'string' && value.length === 36 && uuid.test(value);
-}
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** T4/T7: persist first; a credibility failure must not change the saved receipt. */
+/** La valoración confirmada conserva su recibo si falla el recálculo posterior. */
 export async function submitAssessment(
   request: Request,
   context: { params: Promise<{ reportId: string }> },
@@ -44,10 +40,7 @@ export async function submitAssessment(
     const authorization = request.headers.get('authorization');
     const decision = await checkAssessmentAuthorization(authorization);
     if (!decision.allowed) {
-      if (
-        decision.reason === 'UNAUTHENTICATED' ||
-        decision.reason === 'INVALID_SESSION'
-      ) {
+      if (decision.reason === 'UNAUTHENTICATED') {
         return failure('UNAUTHENTICATED');
       }
       if (
@@ -71,30 +64,12 @@ export async function submitAssessment(
     const token = extractBearerToken(authorization);
     if (!token) return failure('UNAUTHENTICATED');
     const client = createAuthenticatedSupabaseClient(token);
-    const {
-      data: policy,
-      error: policyError,
-      status: policyStatus,
-    } = await client.rpc('assessment_policy');
-    if (policyError)
-      return failure(
-        isPostgrestAuthenticationError(policyError, policyStatus)
-          ? 'UNAUTHENTICATED'
-          : 'SERVICE_UNAVAILABLE',
-      );
-    if (
-      !isRecord(policy) ||
-      !isUuid(policy.revision) ||
-      policy.minimumTrustLevel !== decision.minimumTrustLevel
-    ) {
-      return failure('POLICY_UNAVAILABLE');
-    }
     const { data, error, status } = await client.rpc(
       'submit_report_assessment',
       {
         target_report_id: reportId.toLowerCase(),
         requested_action: body.action,
-        expected_policy_revision: policy.revision,
+        expected_policy_revision: decision.revision,
       },
     );
     if (error) {
@@ -112,7 +87,7 @@ export async function submitAssessment(
       };
       return failure(codes[error.code] ?? 'SERVICE_UNAVAILABLE');
     }
-    // Do not invent a success from null/malformed upstream data or expose extra columns.
+    // Solo se devuelve un recibo si el resultado contiene los datos de la operación.
     if (
       !isRecord(data) ||
       !isUuid(data.id) ||
@@ -124,13 +99,12 @@ export async function submitAssessment(
       return failure('SERVICE_UNAVAILABLE');
     }
     try {
-      await recalculateReportCredibility(
-        data.reportId,
-        { cause: 'validation_added', triggerId: data.id },
-        { client },
-      );
+      await recalculateReportCredibility(data.reportId, {
+        cause: 'validation_added',
+        triggerId: data.id,
+      });
     } catch {
-      // HU-09 already logs the failure. The assessment remains committed.
+      // El servicio de credibilidad registra el fallo. La valoración ya está confirmada.
     }
     return Response.json(
       {

@@ -8,12 +8,11 @@ import type {
 /**
  * Presentación del resumen de un reporte en el listado (HU-01/T6) y de su
  * estado de credibilidad (HU-01/T7). Solo transforma los campos públicos de
- * `GET /api/reports`; el detalle completo (HU-02) y la explicación de los
- * factores (HU-09/T3) quedan fuera.
+ * `GET /api/reports`; el detalle completo (HU-02) queda fuera del incremento.
+ * ReportSummaryCard presenta la explicación de los factores de HU-09/T3.
  */
 
 export const EXCERPT_MAX_LENGTH = 180;
-export const STEPS_MARKER = 'Pasos para reproducir:';
 export const COMMUNITY_NOTICE = 'Reporte comunitario, no es un veredicto';
 export const CREDIBILITY_UNAVAILABLE = 'Credibilidad no disponible';
 export const CREDIBILITY_INSUFFICIENT = 'Datos insuficientes';
@@ -51,18 +50,13 @@ export function displayPageUrl(targetUrl: string): string {
 }
 
 /**
- * Extracto de la descripción: descarta la sección «Pasos para reproducir:»
- * que añade la creación (HU-05), normaliza espacios y recorta por puntos de
- * código (no parte emojis ni pares sustitutos), preferiblemente en un espacio.
+ * Se compactan los espacios de la descripción y se recorta por puntos de código.
  */
 export function buildExcerpt(
   description: string,
   maxLength: number = EXCERPT_MAX_LENGTH,
 ): string {
-  const markerAt = description.indexOf(STEPS_MARKER);
-  const body = (markerAt === -1 ? description : description.slice(0, markerAt))
-    .replace(/\s+/g, ' ')
-    .trim();
+  const body = description.replace(/\s+/g, ' ').trim();
 
   const chars = Array.from(body);
   if (chars.length <= maxLength) return body;
@@ -122,10 +116,10 @@ export function toReportSummaryView(
   return {
     id: item.id,
     title: item.title.trim() || UNTITLED_REPORT,
-    categoryLabel: getCategoryLabel(item.pattern_type),
-    pageUrl: displayPageUrl(item.target_url),
-    dateTime: item.created_at,
-    dateLabel: formatReportDate(item.created_at),
+    categoryLabel: getCategoryLabel(item.category),
+    pageUrl: displayPageUrl(item.targetUrl),
+    dateTime: item.createdAt,
+    dateLabel: formatReportDate(item.createdAt),
     excerpt: buildExcerpt(item.description) || NO_DESCRIPTION,
     credibility: describeCredibility(item.credibility),
   };

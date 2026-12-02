@@ -34,58 +34,12 @@ export const QUERY_ERROR_MESSAGES: Record<string, string> = {
   INTERNAL_ERROR: 'Ha ocurrido un error inesperado al consultar los reportes.',
 };
 
-export type ReportQueryScope = 'page' | 'domain';
-
-export type ReportCredibilityLevel = 'low' | 'medium' | 'high';
-
-/** Factores del cálculo; los explica HU-09/T3, no el listado. */
-export interface ReportCredibilityFactors {
-  visibleEvidences: number;
-  validations: number;
-  invalidations: number;
-  assessors: number;
-  supportWeight: number;
-  againstWeight: number;
-}
-
-/**
- * Credibilidad de un reporte en `GET /api/reports` (HU-01/T7). Misma forma
- * que `CredibilityResult` de `server/credibility.ts`, sin importar código del
- * servidor. Es una valoración dinámica (HU01-FL-06), no una garantía: si
- * `sufficientData` no es `true`, `level` no tiene significado propio.
- */
-export interface ReportCredibilitySummary {
-  /** 0-100. No se muestra como veredicto en el listado. */
-  score: number;
-  level: ReportCredibilityLevel;
-  updatedAt: string;
-  sufficientData?: boolean;
-  factors?: ReportCredibilityFactors;
-}
-
-export interface ReportSummaryItem {
-  id: string;
-  title: string;
-  description: string;
-  pattern_type: string | null;
-  /**
-   * URL de la página reportada sin query ni fragmento. Es igual a `page_key`
-   * (HU-01/T3): la URL completa guardada no se expone en la consulta pública.
-   */
-  target_url: string;
-  page_key: string;
-  created_at: string;
-  /**
-   * HU-01/T7. `null` si no está disponible (reporte sin resultado o fallo del
-   * cálculo); el cliente nunca la infiere. Ausente en respuestas anteriores.
-   */
-  credibility?: ReportCredibilitySummary | null;
-}
-
-export interface ReportQueryResult {
-  items: ReportSummaryItem[];
-  nextCursor: string | null;
-}
+import type {
+  ReportQueryScope,
+  ReportQueryResult,
+  ReportSummaryItem,
+} from '@darkshield/shared/reports';
+export type * from '@darkshield/shared/reports';
 
 export interface EmptyQueryState {
   status: 'empty';

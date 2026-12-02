@@ -60,3 +60,11 @@ enabled = false
 
 [analytics]
 enabled = false
+
+[auth.email.template.confirmation]
+subject = "Dark-Shield · Confirmar mi cuenta"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "Dark-Shield · Recuperar mi contraseña"
+content_path = "./supabase/templates/recovery.html"

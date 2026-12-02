@@ -138,12 +138,12 @@ const MAX_NAME_LENGTH = 255;
 
 // Controles C0, DEL, C1 y controles bidireccionales (p. ej. U+202E).
 const FORBIDDEN_NAME_CHARS =
-  /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069\/\\]/u;
+  /[\uD800-\uDFFF\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069\/\\]/u;
 
-function isValidName(name: string): boolean {
+export function isValidEvidenceName(name: string): boolean {
   return (
     name.trim() !== '' &&
-    name.length <= MAX_NAME_LENGTH &&
+    Array.from(name).length <= MAX_NAME_LENGTH &&
     !FORBIDDEN_NAME_CHARS.test(name) &&
     !name.startsWith('.') &&
     !name.endsWith('.') &&
@@ -174,9 +174,10 @@ type DeclarationResult =
   | { ok: false; code: EvidenceErrorCode };
 
 function checkDeclaration(declaration: EvidenceDeclaration): DeclarationResult {
-  const { name, size } = declaration;
+  const { size } = declaration;
+  const name = declaration.name.normalize('NFC');
 
-  if (!isValidName(name)) return reject('EVIDENCE_NAME_INVALID');
+  if (!isValidEvidenceName(name)) return reject('EVIDENCE_NAME_INVALID');
 
   if (!Number.isSafeInteger(size) || size <= 0) return reject('EVIDENCE_EMPTY');
   if (size > EVIDENCE_MAX_FILE_BYTES) return reject('EVIDENCE_TOO_LARGE');

@@ -3,7 +3,15 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createServerSupabaseClient } from './supabase';
 
-/** HTTP status takes precedence; JWT codes are a fallback when it is absent. */
+/** Auth puede responder con limitación de frecuencia o con un fallo temporal de red. */
+export function isAuthUnavailable(error: { status?: number } | null): boolean {
+  return (
+    !!error &&
+    (error.status === 0 || error.status === 429 || (error.status ?? 0) >= 500)
+  );
+}
+
+/** Ante un error de PostgREST, el estado HTTP prevalece sobre el código del JWT. */
 export function isPostgrestAuthenticationError(
   error: { code?: string },
   status: number | undefined,

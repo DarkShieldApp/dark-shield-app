@@ -1,19 +1,10 @@
-﻿import { NextResponse } from 'next/server';
+import { PRIVATE_HEADERS } from '../../../server/http';
+import { NextResponse } from 'next/server';
 import { SupabaseConfigurationError } from '../../../lib/supabase/config';
-import {
-  createReport,
-  queryReports,
-  ReportApiError,
-} from '../../../server/reports';
+import { ReportApiError } from '../../../server/report-error';
+import { createReport, queryReports } from '../../../server/reports';
 
-function extractBearerToken(authorizationHeader: string | null): string | null {
-  if (!authorizationHeader) {
-    return null;
-  }
-
-  const match = /^Bearer\s+(.+)$/i.exec(authorizationHeader.trim());
-  return match?.[1]?.trim() ?? null;
-}
+import { extractBearerToken } from '../../../server/session';
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -27,7 +18,7 @@ export async function POST(request: Request) {
           message: 'El cuerpo de la petición no es un JSON válido.',
         },
       },
-      { status: 400 },
+      { status: 400, headers: PRIVATE_HEADERS },
     );
   }
 
@@ -35,7 +26,10 @@ export async function POST(request: Request) {
 
   try {
     const report = await createReport(body, accessToken);
-    return NextResponse.json({ report }, { status: 201 });
+    return NextResponse.json(
+      { report },
+      { status: 201, headers: PRIVATE_HEADERS },
+    );
   } catch (error) {
     if (error instanceof ReportApiError) {
       return NextResponse.json(
@@ -46,7 +40,7 @@ export async function POST(request: Request) {
             ...(error.details ? { details: error.details } : {}),
           },
         },
-        { status: error.status },
+        { status: error.status, headers: PRIVATE_HEADERS },
       );
     }
 
@@ -59,7 +53,7 @@ export async function POST(request: Request) {
               'El servicio de base de datos no está configurado en el servidor.',
           },
         },
-        { status: 503 },
+        { status: 503, headers: PRIVATE_HEADERS },
       );
     }
 
@@ -70,7 +64,7 @@ export async function POST(request: Request) {
           message: 'Error inesperado al procesar la creación del reporte.',
         },
       },
-      { status: 500 },
+      { status: 500, headers: PRIVATE_HEADERS },
     );
   }
 }

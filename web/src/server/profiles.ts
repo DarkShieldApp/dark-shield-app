@@ -1,20 +1,20 @@
 export type RoleCode = 'collaborator' | 'developer' | 'admin';
 
-/** Domain catalog; a role alone does not grant capabilities. */
+/** Catálogo de roles. Cada capacidad requiere una asignación vigente. */
 export type Role = {
   code: RoleCode;
   name: string;
   description: string | null;
 };
 
-/** Persisted public.profiles row. UUIDs and TIMESTAMPTZ arrive as JSON strings. */
+/** Proyección del perfil propio. Las fechas y el UUID se representan como cadenas. */
 export type Profile = {
   id: string;
-  display_name: string | null;
-  /** Integer from 1 to 100; enforced by PostgreSQL, not by this static type. */
-  trust_level: number;
-  is_active: boolean;
-  role_code: RoleCode;
-  created_at: string;
-  updated_at: string;
+  username: string | null;
+  /** Entero entre 1 y 100 validado en PostgreSQL. */
+  trustLevel: number;
+  isActive: boolean;
+  roleCode: RoleCode;
+  createdAt: string;
+  updatedAt: string;
 };

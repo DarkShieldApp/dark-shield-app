@@ -1,3 +1,4 @@
+import { PRIVATE_HEADERS as headers } from './http';
 import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -5,27 +6,27 @@ import { SupabaseConfigurationError } from '../lib/supabase/config';
 import {
   createAuthenticatedSupabaseClient,
   extractBearerToken,
+  isAuthUnavailable,
   verifyBearer,
 } from './session';
+import { isUuid } from '../lib/uuid';
 import type { RoleCode } from './profiles';
 
-const permissions = [
-  'reports.create',
-  'evidences.add',
-  'assessments.submit',
-  'users.read',
-  'users.change_role',
-  'roles.manage_permissions',
-] as const;
-export type PermissionCode = (typeof permissions)[number];
-export type EffectivePermissions = {
-  roleCode: RoleCode;
-  permissions: PermissionCode[];
-};
+import {
+  permissions,
+  validRole,
+  type PermissionCode,
+  type EffectivePermissions,
+} from '../lib/auth/permissions';
+export type {
+  PermissionCode,
+  EffectivePermissions,
+} from '../lib/auth/permissions';
+
 export type UserPage = {
   items: {
     id: string;
-    displayName: string | null;
+    username: string | null;
     roleCode: RoleCode;
     isActive: boolean;
   }[];
@@ -42,7 +43,6 @@ export type PermissionMatrix = {
 
 const errors = {
   UNAUTHENTICATED: [401, 'Se requiere un token Bearer válido.'],
-  INVALID_SESSION: [401, 'La sesión no es válida o ha caducado.'],
   FORBIDDEN: [403, 'El perfil no está autorizado para esta operación.'],
   INVALID_INPUT: [
     400,
@@ -64,11 +64,6 @@ class AuthorizationError extends Error {
     super(code);
   }
 }
-const headers = { 'Cache-Control': 'private, no-store' };
-const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
-function validRole(role: unknown): role is RoleCode {
-  return role === 'collaborator' || role === 'developer' || role === 'admin';
-}
 type RpcResults = {
   my_permissions: EffectivePermissions | null;
   list_users: UserPage;
@@ -83,7 +78,7 @@ async function rpc<K extends keyof RpcResults>(
 ): Promise<RpcResults[K]> {
   const { data, error, status } = await client.rpc(name, args);
   if (error) {
-    if (status === 401) throw new AuthorizationError('INVALID_SESSION');
+    if (status === 401) throw new AuthorizationError('UNAUTHENTICATED');
     const codes: Record<string, keyof typeof errors> = {
       '42501': 'FORBIDDEN',
       PT404: 'USER_NOT_FOUND',
@@ -110,10 +105,10 @@ async function authorized(
     if (!token) throw new AuthorizationError('UNAUTHENTICATED');
     const client = createAuthenticatedSupabaseClient(token);
     const { userId, error } = await verifyBearer(client, token);
-    if (error && (error.status === 0 || (error.status ?? 0) >= 500)) {
-      throw new AuthorizationError('INTERNAL_ERROR');
+    if (isAuthUnavailable(error)) {
+      throw new AuthorizationError('SERVICE_UNAVAILABLE');
     }
-    if (!userId) throw new AuthorizationError('INVALID_SESSION');
+    if (!userId) throw new AuthorizationError('UNAUTHENTICATED');
     const me = await rpc(client, 'my_permissions');
     if (
       !me ||
@@ -148,7 +143,7 @@ export function listUsers(request: Request) {
     const cursor = params.get('cursor');
     if (
       !/^(?:[1-9]\d?|100)$/.test(rawLimit) ||
-      (cursor !== null && !uuid.test(cursor)) ||
+      (cursor !== null && !isUuid(cursor)) ||
       params.getAll('limit').length > 1 ||
       params.getAll('cursor').length > 1
     )
@@ -172,7 +167,7 @@ export function changeRole(
     const { id } = await context.params;
     const body = await request.json().catch(() => null);
     if (
-      !uuid.test(id) ||
+      !isUuid(id) ||
       !body ||
       !validRole(body.roleCode) ||
       Object.keys(body).length !== 1

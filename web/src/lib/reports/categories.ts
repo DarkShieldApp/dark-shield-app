@@ -1,15 +1,8 @@
-import type { ReportCategory } from './validation';
-
-export interface ReportCategoryOption {
-  readonly value: ReportCategory;
-  readonly label: string;
-}
-
 /**
  * Etiquetas legibles de las categorías de dark pattern. Las comparten el
  * formulario de creación (HU-05) y el resumen del listado (HU-01/T6).
  */
-export const REPORT_CATEGORY_OPTIONS: readonly ReportCategoryOption[] = [
+export const REPORT_CATEGORY_OPTIONS = [
   {
     value: 'roach_motel',
     label: 'Suscripción difícil de cancelar (Roach Motel)',
@@ -29,7 +22,11 @@ export const REPORT_CATEGORY_OPTIONS: readonly ReportCategoryOption[] = [
     label: 'Interfaz o redacción confusa (Trick Questions)',
   },
   { value: 'other', label: 'Otro patrón oscuro' },
-];
+] as const;
+export type ReportCategory = (typeof REPORT_CATEGORY_OPTIONS)[number]['value'];
+export const REPORT_CATEGORY_VALUES = REPORT_CATEGORY_OPTIONS.map(
+  (option) => option.value,
+);
 
 export const UNKNOWN_CATEGORY_LABEL = 'Categoría no especificada';
 

@@ -1,18 +1,39 @@
+import { PRIVATE_HEADERS as responseHeaders } from '../../../../server/http';
 import { SupabaseConfigurationError } from '../../../../lib/supabase/config';
 import { normalizeUsername } from '../../../../lib/auth/username';
 import { authenticateUsername } from '../../../../server/username-auth';
 
 export const runtime = 'nodejs';
 
-const responseHeaders = {
-  'Cache-Control': 'private, no-store',
-};
+const MAX_BODY_BYTES = 4096;
 
 function errorResponse(status: number, code: string, message: string) {
   return Response.json(
     { error: { code, message } },
     { status, headers: responseHeaders },
   );
+}
+
+async function readCredentials(request: Request): Promise<unknown> {
+  const reader = request.body?.getReader();
+  if (!reader) return null;
+  const parts: Uint8Array[] = [];
+  let length = 0;
+  try {
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      length += chunk.value.byteLength;
+      if (length > MAX_BODY_BYTES) {
+        await reader.cancel();
+        return null;
+      }
+      parts.push(chunk.value);
+    }
+    return JSON.parse(Buffer.concat(parts, length).toString('utf8'));
+  } finally {
+    reader.releaseLock();
+  }
 }
 
 export async function POST(request: Request) {
@@ -23,13 +44,13 @@ export async function POST(request: Request) {
   }
 
   const contentLength = Number(request.headers.get('content-length') ?? 0);
-  if (contentLength > 4096) {
+  if (contentLength > MAX_BODY_BYTES) {
     return errorResponse(400, 'INVALID_REQUEST', 'La solicitud no es válida.');
   }
 
   let body: unknown;
   try {
-    body = await request.json();
+    body = await readCredentials(request);
   } catch {
     return errorResponse(400, 'INVALID_REQUEST', 'La solicitud no es válida.');
   }

@@ -1,16 +1,15 @@
+import { PRIVATE_HEADERS as responseHeaders } from '../../../../server/http';
 import { SupabaseConfigurationError } from '../../../../lib/supabase/config';
-import { getMyProfile } from '../../../../server/profile-query';
+import {
+  getMyProfile,
+  ProfileQueryError,
+} from '../../../../server/profile-query';
 import {
   createAuthenticatedSupabaseClient,
   extractBearerToken,
+  isAuthUnavailable,
   verifyBearer,
 } from '../../../../server/session';
-
-// HU-10/T3: Retrieve the authenticated user's profile and trust level.
-
-const responseHeaders = {
-  'Cache-Control': 'private, no-store',
-};
 
 function errorResponse(status: number, code: string, message: string) {
   return Response.json(
@@ -34,10 +33,10 @@ export async function GET(request: Request) {
     const client = createAuthenticatedSupabaseClient(token);
     const { userId, error } = await verifyBearer(client, token);
 
-    if (error && (error.status === 0 || (error.status ?? 0) >= 500)) {
+    if (isAuthUnavailable(error)) {
       return errorResponse(
-        500,
-        'INTERNAL_ERROR',
+        503,
+        'SERVICE_UNAVAILABLE',
         'No se pudo verificar la sesión.',
       );
     }
@@ -45,7 +44,7 @@ export async function GET(request: Request) {
     if (!userId) {
       return errorResponse(
         401,
-        'INVALID_SESSION',
+        'UNAUTHENTICATED',
         'La sesión no es válida o ha caducado.',
       );
     }
@@ -65,6 +64,12 @@ export async function GET(request: Request) {
       headers: responseHeaders,
     });
   } catch (error) {
+    if (error instanceof ProfileQueryError && error.authenticationFailed)
+      return errorResponse(
+        401,
+        'UNAUTHENTICATED',
+        'La sesión no es válida o ha caducado.',
+      );
     if (error instanceof SupabaseConfigurationError) {
       return errorResponse(
         503,

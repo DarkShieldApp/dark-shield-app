@@ -1,14 +1,5 @@
-﻿export const REPORT_CATEGORY_VALUES = [
-  'roach_motel',
-  'hidden_costs',
-  'false_urgency',
-  'sneaking',
-  'confirmshaming',
-  'trick_questions',
-  'other',
-] as const;
-
-export type ReportCategory = (typeof REPORT_CATEGORY_VALUES)[number];
+import { REPORT_CATEGORY_VALUES, type ReportCategory } from './categories';
+export { REPORT_CATEGORY_VALUES, type ReportCategory } from './categories';
 
 export interface ReportFormInput {
   targetUrl: string;
@@ -59,6 +50,9 @@ export function validateTargetUrl(rawUrl: string): string | undefined {
     return 'Introduce un dominio válido en la URL.';
   }
 
+  if (parsed.href.length > 2048 || /[\u0000-\u001f\u007f]/.test(trimmed))
+    return 'La URL contiene caracteres de control o supera los 2048 caracteres.';
+
   if (parsed.username || parsed.password) {
     return 'La URL no puede contener usuario ni contraseña incrustados.';
   }
@@ -72,6 +66,9 @@ export function validateReportField(
 ): string | undefined {
   const trimmed = value.trim();
 
+  if (/\u0000|[\uD800-\uDFFF]/u.test(value))
+    return 'El campo contiene un carácter que no se puede guardar.';
+  const length = Array.from(trimmed).length;
   switch (field) {
     case 'targetUrl':
       return validateTargetUrl(value);
@@ -86,13 +83,15 @@ export function validateReportField(
       return undefined;
 
     case 'title':
+      if (/\p{Cc}/u.test(trimmed))
+        return 'El título no puede contener caracteres de control.';
       if (!trimmed) {
         return 'El título breve del reporte es obligatorio.';
       }
-      if (trimmed.length < TITLE_MIN_LENGTH) {
+      if (length < TITLE_MIN_LENGTH) {
         return `El título debe tener al menos ${TITLE_MIN_LENGTH} caracteres.`;
       }
-      if (trimmed.length > TITLE_MAX_LENGTH) {
+      if (length > TITLE_MAX_LENGTH) {
         return `El título no puede superar los ${TITLE_MAX_LENGTH} caracteres.`;
       }
       return undefined;
@@ -101,10 +100,10 @@ export function validateReportField(
       if (!trimmed) {
         return 'La descripción del patrón detectado es obligatoria.';
       }
-      if (trimmed.length < DESCRIPTION_MIN_LENGTH) {
+      if (length < DESCRIPTION_MIN_LENGTH) {
         return `La descripción debe tener al menos ${DESCRIPTION_MIN_LENGTH} caracteres.`;
       }
-      if (trimmed.length > DESCRIPTION_MAX_LENGTH) {
+      if (length > DESCRIPTION_MAX_LENGTH) {
         return `La descripción no puede superar los ${DESCRIPTION_MAX_LENGTH} caracteres.`;
       }
       return undefined;
@@ -113,10 +112,10 @@ export function validateReportField(
       if (!trimmed) {
         return 'Los pasos para reproducir el patrón son obligatorios.';
       }
-      if (trimmed.length < STEPS_MIN_LENGTH) {
+      if (length < STEPS_MIN_LENGTH) {
         return `Indica al menos ${STEPS_MIN_LENGTH} caracteres explicando los pasos.`;
       }
-      if (trimmed.length > STEPS_MAX_LENGTH) {
+      if (length > STEPS_MAX_LENGTH) {
         return `Los pasos no pueden superar los ${STEPS_MAX_LENGTH} caracteres.`;
       }
       return undefined;

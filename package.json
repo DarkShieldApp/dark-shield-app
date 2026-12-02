@@ -5,7 +5,8 @@
   "type": "module",
   "workspaces": [
     "web",
-    "extension"
+    "extension",
+    "packages/shared"
   ],
   "engines": {
     "node": ">=24 <25",
@@ -28,9 +29,13 @@
     "supabase:check": "npm run supabase:check --workspace @darkshield/web",
     "supabase:start": "supabase start",
     "supabase:stop": "supabase stop",
-    "supabase:status": "supabase status"
+    "supabase:status": "supabase status",
+    "docs:api:lint": "redocly lint docs/api/openapi.yaml",
+    "docs:api:build": "redocly build-docs docs/api/openapi.yaml --template docs/api/redoc-template.hbs --output docs/api/openapi.html --inlineBundle",
+    "test:local": "node web/scripts/test-local.mjs"
   },
   "devDependencies": {
+    "@redocly/cli": "2.86.0",
     "@types/node": "24.19.2",
     "eslint": "9.39.5",
     "prettier": "3.9.10",
