@@ -339,6 +339,146 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ReportInput'
+  /api/reports/assist:
+    post:
+      operationId: suggestReportWithAi
+      summary: Proponer con IA la estructura de un reporte (HU-12)
+      description: Requiere reports.create. Envía el relato y el origen y ruta de la URL, sin consulta ni fragmento, a DeepSeek. Devuelve un borrador que el colaborador revisa; no guarda nada. Una respuesta 2xx del proveedor con contenido vacío o sin la estructura esperada produce AI_INVALID_RESPONSE.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - notes
+              properties:
+                notes:
+                  type: string
+                  minLength: 15
+                  maxLength: 2000
+                  description: Relato libre del colaborador.
+                targetUrl:
+                  type: string
+                  description: URL HTTP(S) opcional de la página afectada.
+      responses:
+        '200':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: Borrador propuesto.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - suggestion
+                  - model
+                properties:
+                  model:
+                    type: string
+                  suggestion:
+                    type: object
+                    required:
+                      - category
+                      - title
+                      - description
+                      - stepsToReproduce
+                      - confidence
+                      - missingInfo
+                    properties:
+                      category:
+                        type: string
+                        enum:
+                          - roach_motel
+                          - hidden_costs
+                          - false_urgency
+                          - sneaking
+                          - confirmshaming
+                          - trick_questions
+                          - other
+                      title:
+                        type: string
+                        maxLength: 120
+                      description:
+                        type: string
+                        maxLength: 2000
+                      stepsToReproduce:
+                        type: string
+                        maxLength: 2000
+                      confidence:
+                        type: string
+                        enum:
+                          - low
+                          - medium
+                          - high
+                      missingInfo:
+                        type: string
+                        maxLength: 300
+        '400':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: INVALID_JSON, INVALID_PAYLOAD, INVALID_FIELD_TYPE o VALIDATION_ERROR.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: AI_RATE_LIMITED (proveedor o 5 sugerencias por usuario cada 10 minutos) o AI_DAILY_LIMIT.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: AI_UPSTREAM_ERROR o AI_INVALID_RESPONSE.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: AI_NOT_CONFIGURED, AI_UNAVAILABLE o SERVICE_UNAVAILABLE.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          description: AI_UNAVAILABLE por tiempo de espera agotado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/reports/{reportId}/evidences/uploads:
     post:
       operationId: requestUploads

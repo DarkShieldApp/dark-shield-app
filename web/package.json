@@ -12,7 +12,8 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:assessments:e2e": "node scripts/test-local.mjs --integration-only",
-    "supabase:check": "node scripts/check-supabase.ts"
+    "supabase:check": "node scripts/check-supabase.ts",
+    "ai:compare": "vitest run --config vitest.prompts.config.ts"
   },
   "dependencies": {
     "@darkshield/shared": "0.0.0",

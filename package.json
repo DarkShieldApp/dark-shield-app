@@ -32,7 +32,8 @@
     "supabase:status": "supabase status",
     "docs:api:lint": "redocly lint docs/api/openapi.yaml",
     "docs:api:build": "redocly build-docs docs/api/openapi.yaml --template docs/api/redoc-template.hbs --output docs/api/openapi.html --inlineBundle",
-    "test:local": "node web/scripts/test-local.mjs"
+    "test:local": "node web/scripts/test-local.mjs",
+    "ai:compare": "npm run ai:compare --workspace @darkshield/web"
   },
   "devDependencies": {
     "@redocly/cli": "2.86.0",

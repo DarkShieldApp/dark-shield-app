@@ -104,14 +104,14 @@ export function parseAndValidateReportPayload(
   return input;
 }
 
-export async function createReport(
-  rawBody: unknown,
+/**
+ * Verifica el Bearer y el permiso `reports.create`. La comparten el alta de
+ * reportes (HU-05) y la ayuda de IA para estructurarlos (HU-12).
+ */
+export async function authorizeReportCreator(
   accessToken: string | null,
   injectedClient?: SupabaseClient,
-  writer?: SupabaseClient,
-) {
-  const input = parseAndValidateReportPayload(rawBody);
-
+): Promise<string> {
   const token = accessToken?.trim();
   if (!token) {
     throw new ReportApiError(
@@ -161,6 +161,17 @@ export async function createReport(
       'No tienes permiso para crear reportes.',
     );
   }
+  return userId;
+}
+
+export async function createReport(
+  rawBody: unknown,
+  accessToken: string | null,
+  injectedClient?: SupabaseClient,
+  writer?: SupabaseClient,
+) {
+  const input = parseAndValidateReportPayload(rawBody);
+  const userId = await authorizeReportCreator(accessToken, injectedClient);
   const target = normalizeReportTarget(input.targetUrl);
   const { data, error: saveError } = await (
     writer ?? createServerSecretClient()
