@@ -142,7 +142,10 @@ it('valida al abandonar un campo y retira el error al corregirlo', async () => {
   const fields = [
     ...host.querySelectorAll<
       HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
-    >('input,select,textarea'),
+    >(
+      // El relato de la ayuda de IA (HU-12) es opcional y no se valida al salir.
+      'input,select,textarea:not(#report-assist-notes)',
+    ),
   ];
   for (const field of fields)
     await act(async () => {
