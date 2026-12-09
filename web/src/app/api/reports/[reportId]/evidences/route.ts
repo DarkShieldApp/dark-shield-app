@@ -6,6 +6,7 @@ import {
   confirmEvidence,
   listReportEvidences,
 } from '../../../../../server/evidences';
+import { abuseLimit } from '../../../../../server/abuse-limit';
 
 interface RouteContext {
   params: Promise<{ reportId: string }>;
@@ -13,6 +14,8 @@ interface RouteContext {
 
 // HU-06/T4, paso 3: confirma una subida y registra la evidencia.
 export async function POST(request: Request, { params }: RouteContext) {
+  const limited = abuseLimit(request, 'evidence-write', 10);
+  if (limited) return limited;
   const { reportId } = await params;
   const { status, body } = await runEvidenceOperation(201, () =>
     confirmEvidence({
@@ -29,6 +32,8 @@ export async function POST(request: Request, { params }: RouteContext) {
 
 // Evidencias legibles del reporte, con URL firmadas de lectura.
 export async function GET(request: Request, { params }: RouteContext) {
+  const limited = abuseLimit(request, 'evidence-read', 30);
+  if (limited) return limited;
   const { reportId } = await params;
   const { status, body } = await runEvidenceOperation(200, () =>
     listReportEvidences({

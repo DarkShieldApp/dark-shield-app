@@ -2,6 +2,7 @@ import { PRIVATE_HEADERS as responseHeaders } from '../../../../server/http';
 import { SupabaseConfigurationError } from '../../../../lib/supabase/config';
 import { normalizeUsername } from '../../../../lib/auth/username';
 import { authenticateUsername } from '../../../../server/username-auth';
+import { abuseLimit } from '../../../../server/abuse-limit';
 
 export const runtime = 'nodejs';
 
@@ -37,6 +38,8 @@ async function readCredentials(request: Request): Promise<unknown> {
 }
 
 export async function POST(request: Request) {
+  const limited = abuseLimit(request, 'username-sign-in', 10);
+  if (limited) return limited;
   if (
     request.headers.get('content-type')?.split(';')[0] !== 'application/json'
   ) {

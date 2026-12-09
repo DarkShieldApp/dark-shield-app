@@ -5,8 +5,11 @@ import { ReportApiError } from '../../../server/report-error';
 import { createReport, queryReports } from '../../../server/reports';
 
 import { extractBearerToken } from '../../../server/session';
+import { abuseLimit } from '../../../server/abuse-limit';
 
 export async function POST(request: Request) {
+  const limited = abuseLimit(request, 'report-create', 5, 60 * 60_000);
+  if (limited) return limited;
   let body: unknown;
   try {
     body = await request.json();
@@ -70,6 +73,8 @@ export async function POST(request: Request) {
 }
 
 export async function GET(request: Request) {
+  const limited = abuseLimit(request, 'report-search', 60);
+  if (limited) return limited;
   let url: URL;
   try {
     url = new URL(request.url);
