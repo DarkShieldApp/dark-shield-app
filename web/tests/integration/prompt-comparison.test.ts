@@ -94,9 +94,10 @@ it('compara V1 y V2 con entradas reales', async () => {
         '',
         verdict,
         '',
-        '```json',
+        // Cuatro acentos graves: el modelo a veces envuelve su respuesta en ```json.
+        '````text',
         raw || '(sin contenido)',
-        '```',
+        '````',
         '',
       );
     }
