@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
+vi.mock('../../src/server/anti-abuse', () => ({
+  guardedSignIn: (
+    _request: Request,
+    _identifier: string,
+    authenticate: () => Promise<unknown>,
+  ) => authenticate(),
+}));
 vi.mock('../../src/server/username-auth', () => ({
   authenticateUsername: vi.fn(),
 }));

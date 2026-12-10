@@ -5,6 +5,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 vi.mock('server-only', () => ({}));
+vi.mock('../../src/server/anti-abuse', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/server/anti-abuse')>()),
+  publicReadGuard: async () => null,
+}));
 
 import { GET } from '../../src/app/api/reports/route';
 import * as supabaseServer from '../../src/server/supabase';
@@ -683,7 +687,7 @@ describe('queryReports (ejecución de consultas en servidor y casos límite)', (
 describe('endpoint GET /api/reports', () => {
   it('devuelve 200 con lista vacía para páginas sin reportes', async () => {
     const { client } = createMockSupabaseQueryClient({ data: [] });
-    vi.spyOn(supabaseServer, 'createServerSupabaseClient').mockReturnValue(
+    vi.spyOn(supabaseServer, 'createServerSecretClient').mockReturnValue(
       client,
     );
 
@@ -703,7 +707,7 @@ describe('endpoint GET /api/reports', () => {
     const { client } = createMockSupabaseQueryClient({
       data: [SAMPLE_ROW_1],
     });
-    vi.spyOn(supabaseServer, 'createServerSupabaseClient').mockReturnValue(
+    vi.spyOn(supabaseServer, 'createServerSecretClient').mockReturnValue(
       client,
     );
 
@@ -955,7 +959,7 @@ describe('HU-01/T7 — credibilidad en la consulta de reportes', () => {
       data: [SAMPLE_ROW_1],
       rpcError: { message: 'RPC caída' },
     });
-    vi.spyOn(supabaseServer, 'createServerSupabaseClient').mockReturnValue(
+    vi.spyOn(supabaseServer, 'createServerSecretClient').mockReturnValue(
       client,
     );
     vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -977,11 +981,8 @@ describe('HU-01/T7 — credibilidad en la consulta de reportes', () => {
       data: [SAMPLE_ROW_1],
       rpcData: [SUPPORTED_ROW_1],
     });
-    vi.spyOn(supabaseServer, 'createServerSecretClient').mockReturnValue(
-      client,
-    );
     const factory = vi
-      .spyOn(supabaseServer, 'createServerSupabaseClient')
+      .spyOn(supabaseServer, 'createServerSecretClient')
       .mockReturnValue(client);
 
     const res = await GET(

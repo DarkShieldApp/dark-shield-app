@@ -1,0 +1,12 @@
+web/playwright.config.ts(1,30): error TS2307: Cannot find module '@playwright/test' or its corresponding type declarations.
+web/src/server/report-target.ts(1,44): error TS2307: Cannot find module 'tldts' or its corresponding type declarations.
+web/tests/browser/community.spec.ts(1,41): error TS2307: Cannot find module '@playwright/test' or its corresponding type declarations.
+web/tests/browser/community.spec.ts(14,25): error TS7006: Parameter 'error' implicitly has an 'any' type.
+web/tests/browser/community.spec.ts(15,24): error TS7006: Parameter 'response' implicitly has an 'any' type.
+web/tests/browser/community.spec.ts(30,23): error TS7006: Parameter 'message' implicitly has an 'any' type.
+web/tests/browser/community.spec.ts(43,6): error TS7006: Parameter 'response' implicitly has an 'any' type.
+web/tests/browser/community.spec.ts(108,3): error TS7031: Binding element 'page' implicitly has an 'any' type.
+web/tests/browser/community.spec.ts(131,42): error TS7006: Parameter 'route' implicitly has an 'any' type.
+web/tests/browser/community.spec.ts(147,3): error TS7031: Binding element 'page' implicitly has an 'any' type.
+web/tests/browser/community.spec.ts(148,3): error TS7031: Binding element 'browser' implicitly has an 'any' type.
+web/tests/browser/community.spec.ts(149,3): error TS7031: Binding element 'baseURL' implicitly has an 'any' type.

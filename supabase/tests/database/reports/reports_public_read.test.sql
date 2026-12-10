@@ -12,14 +12,14 @@ select policies_are('public', 'reports', array['reports_select_public'],
 select policy_cmd_is('public', 'reports', 'reports_select_public', 'select',
   'The policy covers SELECT');
 select policy_roles_are('public', 'reports', 'reports_select_public',
-  array['anon', 'authenticated'], 'The policy applies to anon and authenticated');
+  array['hu23_report_reader'], 'The policy applies only to restricted server reader');
 
 select ok(not has_table_privilege('authenticated', 'public.reports', 'SELECT'),
   'authenticated can read every column');
 select ok(not has_table_privilege('anon', 'public.reports', 'SELECT'),
   'anon has no table-wide SELECT');
-select ok(has_column_privilege('anon', 'public.reports', c, 'SELECT'),
-  'anon can read ' || c)
+select ok(not has_column_privilege('anon', 'public.reports', c, 'SELECT'),
+  'HU23 anon cannot read directly ' || c)
 from unnest(array[
   'id', 'title', 'description', 'pattern_type',
   'page_key', 'target_host', 'registrable_domain', 'created_at'
@@ -42,12 +42,13 @@ insert into public.reports (
 set local role anon;
 select set_config('request.jwt.claims', '{"role":"anon"}', true);
 
-select results_eq(
-  $$select title, page_key from public.reports
-    where registrable_domain = 'example.com'$$,
-  $$values ('Public report'::text, 'https://example.com/pricing'::text)$$,
-  'anon reads the public projection used by GET /api/reports'
-);
+select throws_ok($$select title,page_key from public.reports$$,'42501',null,'HU23 anon cannot bypass public API');
+select throws_ok($$select * from public.abuse_readable_reports$$,'42501',null,'HU23 anon cannot query server view');
+reset role;
+set local role service_role;
+select results_eq($$select title,page_key from public.abuse_readable_reports where registrable_domain='example.com'$$,$$values ('Public report'::text,'https://example.com/pricing'::text)$$,'HU23 server reads public projection');
+reset role;
+set local role anon;
 select throws_ok($$select author_id from public.reports$$,
   '42501', null, 'anon cannot read the author');
 select throws_ok($$select target_url from public.reports$$,

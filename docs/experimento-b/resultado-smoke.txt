@@ -1,0 +1,5 @@
+PASS T1/MM5: pseudonymous normalized identity, ignores XFF, rejects multi-IP header
+PASS T2/T3: real guard maps allowance and 429 with Retry-After
+PASS RF2: failed login finalized, blocked login never calls authentication
+PASS T4/T7: status mapping and fail-closed on database error
+4/4 supplemental smoke scenarios passed; no database or Vitest execution.

@@ -134,31 +134,33 @@ describe('autenticación con contraseña', () => {
     );
   });
 
-  it('usa el acceso por contraseña directamente para correos', async () => {
-    const fetcher = vi.fn();
-
+  it('usa la API anti-abuso también para correos', async () => {
+    const fetcher = vi.fn(async () =>
+      Response.json({ accessToken: 'access', refreshToken: 'refresh' }),
+    );
     await signInWithPassword(
       'persona@example.com',
       'password',
       client,
       fetcher,
     );
-
-    expect(client.auth.signInWithPassword).toHaveBeenCalledWith({
-      email: 'persona@example.com',
-      password: 'password',
-    });
-    expect(fetcher).not.toHaveBeenCalled();
+    expect(fetcher).toHaveBeenCalledWith(
+      '/api/auth/sign-in',
+      expect.objectContaining({
+        body: JSON.stringify({
+          username: 'persona@example.com',
+          password: 'password',
+        }),
+      }),
+    );
+    expect(client.auth.signInWithPassword).not.toHaveBeenCalled();
   });
 
   it('informa de errores de acceso por correo y usuario no válidos', async () => {
-    client.auth.signInWithPassword.mockResolvedValueOnce({
-      error: new Error('auth failed'),
-    });
+    const rejected = vi.fn(async () => Response.json({}, { status: 401 }));
     await expect(
-      signInWithPassword('persona@example.com', 'wrong', client),
+      signInWithPassword('persona@example.com', 'wrong', client, rejected),
     ).rejects.toThrow('correo o contraseña incorrectos');
-
     const fetcher = vi.fn();
     await expect(
       signInWithPassword('@@', 'password', client, fetcher),

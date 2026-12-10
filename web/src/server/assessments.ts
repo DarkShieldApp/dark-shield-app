@@ -1,5 +1,6 @@
 import { PRIVATE_HEADERS as headers } from './http';
 import 'server-only';
+import { abuseCode, abuseResponse } from './anti-abuse';
 
 import { checkAssessmentAuthorization } from './assessment-authorization';
 import { recalculateReportCredibility } from './credibility';
@@ -87,6 +88,8 @@ export async function submitAssessment(
       };
       return failure(codes[error.code] ?? 'SERVICE_UNAVAILABLE');
     }
+    const denied = abuseCode(data);
+    if (denied) return abuseResponse(denied, data.retryAfter);
     // Solo se devuelve un recibo si el resultado contiene los datos de la operación.
     if (
       !isRecord(data) ||

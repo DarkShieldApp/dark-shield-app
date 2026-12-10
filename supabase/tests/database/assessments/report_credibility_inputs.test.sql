@@ -50,8 +50,8 @@ where p.oid in ('credibility_internal.report_inputs(uuid[])'::regprocedure,
 
 -- La vista aplica las políticas de anon incluso cuando la RPC la invoca con privilegios.
 select is((select pg_get_userbyid(relowner)::text from pg_class
-  where oid = 'credibility_internal.readable_reports'::regclass), 'anon',
-  'La lectura de identificadores depende del rol visitante');
+  where oid = 'credibility_internal.readable_reports'::regclass), 'hu23_report_reader',
+  'HU23 la lectura de identificadores depende del lector restringido');
 select ok(not has_schema_privilege('anon', 'credibility_internal', 'create'),
   'El rol visitante no puede crear objetos en el esquema de credibilidad');
 
@@ -311,7 +311,7 @@ begin
 end
 $$;
 create policy test_reports_visible on public.reports
-  for select to anon, authenticated using (title <> 'Restricted report');
+  for select to hu23_report_reader using (title <> 'Restricted report');
 
 set local role service_role;
 select set_config('request.jwt.claims', '{}', true);

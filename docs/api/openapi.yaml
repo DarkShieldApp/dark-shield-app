@@ -15,8 +15,8 @@ paths:
   /api/auth/sign-in:
     post:
       operationId: signIn
-      summary: Acceder por nombre de usuario
-      description: Acceso por nombre de usuario para una cuenta activa con correo confirmado. El cuerpo JSON admite hasta 4096 bytes. El acceso por correo se realiza directamente con Supabase Auth.
+      summary: Acceder por nombre de usuario o correo
+      description: Acceso por usuario o correo mediante Supabase Auth. Cuerpo JSON hasta 4096 bytes. HU-23 limita a 5 fallos en 15 minutos por IP y par identificador/IP; bloqueo temporal de 15 minutos.
       responses:
         '200':
           headers:
@@ -53,6 +53,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '429':
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '503':
           headers:
             Cache-Control:
@@ -75,7 +81,7 @@ paths:
               properties:
                 username:
                   type: string
-                  description: El servidor recorta espacios, elimina un prefijo @ y convierte a minúsculas. El nombre normalizado tiene de 3 a 30 letras ASCII, dígitos o guiones bajos.
+                  description: Nombre de usuario normalizado (3 a 30 letras ASCII, dígitos o guiones bajos) o correo electrónico. El servidor recorta espacios y normaliza mayúsculas.
                   examples: [luna_20]
                 password:
                   type: string
@@ -221,6 +227,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '429':
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '503':
           description: SERVICE_UNAVAILABLE
           content:
@@ -320,6 +332,18 @@ paths:
             Cache-Control:
               $ref: '#/components/headers/PrivateNoStore'
           description: REPORT_PERSISTENCE_FAILED o INTERNAL_ERROR.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: DUPLICATE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: RATE_LIMITED o WRITE_SUSPENDED
           content:
             application/json:
               schema:
@@ -553,6 +577,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '429':
+          description: RATE_LIMITED o WRITE_SUSPENDED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '503':
           headers:
             Cache-Control:
@@ -686,7 +716,7 @@ paths:
     post:
       operationId: assessReport
       summary: Valorar un reporte
-      description: Requiere assessments.submit, confianza igual o superior al mínimo de PostgreSQL y un reporte ajeno. Cada envío válido genera un recibo incluso si repite la acción. Un conflicto de revisión de la política exige volver a comprobar la elegibilidad.
+      description: Requiere assessments.submit, confianza igual o superior al mínimo de PostgreSQL y un reporte ajeno. HU-23 rechaza repetir la última acción (409), conserva cambios de opinión y señala ráfagas coordinadas para revisión. Un conflicto de revisión de la política exige volver a comprobar la elegibilidad.
       responses:
         '201':
           headers:
@@ -754,7 +784,13 @@ paths:
           headers:
             Cache-Control:
               $ref: '#/components/headers/PrivateNoStore'
-          description: ASSESSMENT_CONFLICT
+          description: ASSESSMENT_CONFLICT o DUPLICATE.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: RATE_LIMITED o WRITE_SUSPENDED
           content:
             application/json:
               schema:
@@ -1227,6 +1263,106 @@ paths:
           schema:
             $ref: '#/components/schemas/Permission'
 
+  /api/admin/abuse:
+    get:
+      operationId: listAbuseAlertsAndSanctions
+      summary: Consultar alertas y sanciones HU-23
+      description: Solo administrador activo. Páginas independientes de hasta 100 registros.
+      parameters:
+        - name: beforeAlert
+          in: query
+          schema:
+            type: string
+        - name: beforeSanction
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Alertas y sanciones, con estado de revisión y vigencia.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [alerts, sanctions]
+                properties:
+                  alerts:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                  sanctions:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+        '401':
+          description: UNAUTHENTICATED
+        '403':
+          description: FORBIDDEN
+        '400':
+          description: INVALID_INPUT
+        '503':
+          description: SERVICE_UNAVAILABLE
+    post:
+      operationId: manageAbuseSanction
+      summary: Aplicar o levantar sanciones y revisar alertas
+      description: Solo administrador activo. No elimina usuarios ni reportes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [operation, userId, until]
+                  properties:
+                    operation:
+                      const: impose
+                    userId:
+                      type: string
+                      format: uuid
+                    until:
+                      type: [string, 'null']
+                      format: date-time
+                - type: object
+                  required: [operation, sanctionId]
+                  properties:
+                    operation:
+                      const: lift
+                    sanctionId:
+                      type: string
+                      format: uuid
+                - type: object
+                  required: [operation, alertId, decision]
+                  properties:
+                    operation:
+                      const: review
+                    alertId:
+                      type: string
+                    decision:
+                      enum: [confirmed, dismissed]
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    const: true
+        '400':
+          description: INVALID_INPUT
+        '401':
+          description: UNAUTHENTICATED
+        '403':
+          description: FORBIDDEN
+        '409':
+          description: ALREADY_REVIEWED
+        '503':
+          description: SERVICE_UNAVAILABLE
 components:
   headers:
     PrivateNoStore:

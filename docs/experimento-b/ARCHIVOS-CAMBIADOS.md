@@ -1,0 +1,45 @@
+# Archivos añadidos o modificados en el Experimento B
+
+Comparación binaria con el ZIP de entrada, excluyendo cachés, dependencias, credenciales y audios de reuniones.
+
+- `README.md`
+- `docs/api/openapi.yaml`
+- `docs/experimento-b/README.md`
+- `docs/experimento-b/TRAZABILIDAD.md`
+- `docs/experimento-b/resultado-entorno.txt`
+- `docs/experimento-b/resultado-smoke.txt`
+- `docs/experimento-b/resultado-typecheck.txt`
+- `docs/experimento-b/secure_tropos.puml`
+- `docs/experimento-b/security-dsm.puml`
+- `supabase/migrations/20261210130000_anti_abuse.sql`
+- `supabase/tests/database/anti-abuse/hu23.test.sql`
+- `supabase/tests/database/anti-abuse/hu23_concurrency.test.sql`
+- `supabase/tests/database/assessments/assessment_submission.test.sql`
+- `supabase/tests/database/assessments/report_credibility_inputs.test.sql`
+- `supabase/tests/database/reports/reports_public_read.test.sql`
+- `web/.env.example`
+- `web/scripts/hu23-smoke.cjs`
+- `web/src/app/admin/abuse/AbusePanel.tsx`
+- `web/src/app/admin/abuse/page.tsx`
+- `web/src/app/api/admin/abuse/route.ts`
+- `web/src/app/api/auth/sign-in/route.ts`
+- `web/src/app/api/reports/route.ts`
+- `web/src/app/profile/AccountProfile.tsx`
+- `web/src/lib/reports/assessments.ts`
+- `web/src/lib/supabase/password-auth.ts`
+- `web/src/server/abuse-admin.ts`
+- `web/src/server/anti-abuse.ts`
+- `web/src/server/assessments.ts`
+- `web/src/server/evidence-access.ts`
+- `web/src/server/evidences.ts`
+- `web/src/server/reports.ts`
+- `web/src/server/username-auth.ts`
+- `web/tests/anti-abuse/hu23.test.ts`
+- `web/tests/evidences/evidences-api.test.ts`
+- `web/tests/identity/password-auth.test.ts`
+- `web/tests/identity/username-auth.test.ts`
+- `web/tests/identity/username-sign-in-api.test.ts`
+- `web/tests/reports/report-query-acceptance.test.ts`
+- `web/tests/reports/reports-query.test.ts`
+- `web/tests/support/fake-supabase.ts`
+- `docs/experimento-b/ARCHIVOS-CAMBIADOS.md`

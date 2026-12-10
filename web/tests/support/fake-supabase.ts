@@ -23,6 +23,7 @@ export interface FakeSupabaseConfig {
   ownCount?: number;
   countError?: boolean;
   insertError?: FakeError;
+  abuseDenial?: 'RATE_LIMITED' | 'WRITE_SUSPENDED';
   listRows?: Record<string, unknown>[];
   listError?: boolean;
   objects?: Map<string, Blob>;
@@ -283,12 +284,27 @@ export function createFakeSupabase(config: FakeSupabaseConfig = {}) {
     },
     async rpc(name: string, args?: Record<string, unknown>) {
       calls.rpc.push({ name, args });
+      if (name === 'abuse_report_exists') {
+        const error = config.reportError;
+        return error
+          ? {
+              data: null,
+              error:
+                typeof error === 'boolean'
+                  ? { message: 'fallo simulado' }
+                  : error,
+              status: typeof error === 'boolean' ? undefined : error.status,
+            }
+          : { data: config.report?.id === args?.report_key, error: null };
+      }
       if (name === 'my_evidence_count')
         return {
           data: config.ownCount ?? 0,
           error: config.countError ? { code: 'XX000' } : null,
         };
       if (name === 'confirm_verified_evidence' && args) {
+        if (config.abuseDenial)
+          return { data: { abuse: config.abuseDenial }, error: null };
         const row = {
           id: args.evidence_id,
           report_id: args.report,

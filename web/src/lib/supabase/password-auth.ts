@@ -115,22 +115,9 @@ export async function signInWithPassword(
 ): Promise<void> {
   const value = identifier.trim();
 
-  if (isEmailIdentifier(value)) {
-    const { error } = await client.auth.signInWithPassword({
-      email: value,
-      password,
-    });
-
-    if (error) {
-      throw new Error(
-        'Usuario/correo o contraseña incorrectos, o el correo aún no está confirmado.',
-      );
-    }
-
-    return;
-  }
-
-  const username = normalizeUsername(value);
+  const username = isEmailIdentifier(value)
+    ? value.toLowerCase()
+    : normalizeUsername(value);
   if (!username) {
     throw new Error('Introduce un correo o nombre de usuario válido.');
   }
@@ -141,6 +128,8 @@ export async function signInWithPassword(
     body: JSON.stringify({ username, password }),
   });
 
+  if (response.status === 429)
+    throw new Error('Demasiados intentos. Inténtalo más tarde.');
   if (response.status === 503) {
     throw new Error(
       'El acceso con nombre de usuario no está configurado o no está disponible.',

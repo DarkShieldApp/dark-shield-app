@@ -1,3 +1,4 @@
+import { publicReadGuard } from '../../../server/anti-abuse';
 import { PRIVATE_HEADERS } from '../../../server/http';
 import { NextResponse } from 'next/server';
 import { SupabaseConfigurationError } from '../../../lib/supabase/config';
@@ -70,6 +71,8 @@ export async function POST(request: Request) {
 }
 
 export async function GET(request: Request) {
+  const denied = await publicReadGuard(request);
+  if (denied) return denied;
   let url: URL;
   try {
     url = new URL(request.url);
@@ -87,7 +90,7 @@ export async function GET(request: Request) {
 
   try {
     const result = await queryReports(url.searchParams);
-    return NextResponse.json(result, { status: 200 });
+    return NextResponse.json(result, { status: 200, headers: PRIVATE_HEADERS });
   } catch (error) {
     if (error instanceof ReportApiError) {
       return NextResponse.json(

@@ -10,6 +10,15 @@ export const ASSESSMENT_UNCONFIRMED =
   'No se pudo confirmar el resultado. La valoración podría haberse guardado. No se ha reenviado; consulta el reporte antes de decidir si deseas enviarla otra vez.';
 
 const failures: Record<string, { status: number; message: string }> = {
+  RATE_LIMITED: {
+    status: 429,
+    message: 'Has alcanzado el límite temporal de valoraciones.',
+  },
+  WRITE_SUSPENDED: {
+    status: 429,
+    message: 'Tu cuenta tiene una suspensión de escritura activa.',
+  },
+  DUPLICATE: { status: 409, message: 'Ya has emitido esta valoración.' },
   INVALID_INPUT: {
     status: 400,
     message:

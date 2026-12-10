@@ -1,0 +1,7 @@
+Verificación en entorno de generación
+Node disponible: v22.16.0 (repositorio solicita Node 24).
+Vitest: Startup Error: Cannot find native binding. Rolldown carece del binding de Linux; las dependencias del ZIP original eran de Windows.
+npm view @rolldown/binding-linux-x64-gnu version --fetch-retries=0 --fetch-timeout=5000: EAI_AGAIN registry.npmjs.org.
+No se dispone de docker, postgres, psql ni CLI Supabase funcional. No se ejecutó SQL ni pgTAP.
+OpenAPI YAML: parse correcto; verificadas las cinco respuestas 429 y existencia de GET/POST /api/admin/abuse (no equivale a Redocly lint).
+Smoke: ver resultado-smoke.txt. TypeScript: ver resultado-typecheck.txt.

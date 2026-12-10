@@ -1,0 +1,71 @@
+@startuml
+rectangle "SUD: Servidor Web - módulo anti-abuso (HU-23)" {
+	actor  :Servidor Web: as Servidor_Web <<Agent>>
+	usecase (Detectar y limitar comportamientos abusivos) as Detectar_y_limitar_comportamientos_abusivos <<Goal>>
+	usecase (RF1 Limitar peticiones por usuario e IP) as RF1_Limitar_peticiones_por_usuario_e_IP <<Goal>>
+	usecase (RF2 Limitar intentos fallidos de inicio de sesión) as RF2_Limitar_intentos_fallidos_de_inicio_de_sesi_n <<Goal>>
+	usecase (RF3 Detectar reportes duplicados y valoraciones coordinadas) as RF3_Detectar_reportes_duplicados_y_valoraciones_coordinadas <<Goal>>
+	usecase (RF4 Registrar la actividad sospechosa) as RF4_Registrar_la_actividad_sospechosa <<Goal>>
+	usecase (RF5 Aplicar y levantar sanciones temporales) as RF5_Aplicar_y_levantar_sanciones_temporales <<Goal>>
+}
+actor  :Manipulador de reputación: as Manipulador_de_reputaci_n <<Malicious Agent>>
+actor  :Saboteador: <<Malicious Agent>>
+actor  :Atacante de la Plataforma: as Atacante_de_la_Plataforma <<Malicious Agent>>
+actor  :Scrapper Malicioso: as Scrapper_Malicioso <<Malicious Agent>>
+actor  :Spammer: <<Malicious Agent>>
+actor  :Usuario Administrador: as Usuario_Administrador <<Agent>>
+actor  :Usuario Colaborador: as Usuario_Colaborador <<Agent>>
+actor  :Usuario Consumidor: as Usuario_Consumidor <<Agent>>
+usecase (MM6 Registro de seguridad inmodificable y con datos mínimos) as MM6_Registro_de_seguridad_inmodificable_y_con_datos_m_nimos <<Mitigation Measure>>
+usecase (MM5 Controles también en la base de datos, sin confiar en cabeceras del cliente) as MM5_Controles_tambi_n_en_la_base_de_datos__sin_confiar_en_cabeceras_del_cliente <<Mitigation Measure>>
+usecase (MM4 Detectar valoraciones coordinadas y ponderarlas por confianza) as MM4_Detectar_valoraciones_coordinadas_y_ponderarlas_por_confianza <<Mitigation Measure>>
+usecase (MM3 Sanciones automáticas solo temporales y reversibles por el administrador) as MM3_Sanciones_autom_ticas_solo_temporales_y_reversibles_por_el_administrador <<Mitigation Measure>>
+usecase (MM2 Bloqueo temporal por usuario e IP sin revelar si la cuenta existe) as MM2_Bloqueo_temporal_por_usuario_e_IP_sin_revelar_si_la_cuenta_existe <<Mitigation Measure>>
+usecase (MM1 Límites por usuario e IP con contadores compartidos) as MM1_L_mites_por_usuario_e_IP_con_contadores_compartidos <<Mitigation Measure>>
+usecase (Eludir los controles y borrar su rastro) as Eludir_los_controles_y_borrar_su_rastro <<Malicious Goal>>
+usecase (Realizar validaciones falsas) as Realizar_validaciones_falsas <<Malicious Goal>>
+usecase (Provocar el bloqueo de usuarios legítimos) as Provocar_el_bloqueo_de_usuarios_leg_timos <<Malicious Goal>>
+usecase (Adivinar contraseñas o descubrir qué usuarios existen) as Adivinar_contrase_as_o_descubrir_qu__usuarios_existen <<Malicious Goal>>
+usecase (Interrumpir el funcionamiento del sistema) as Interrumpir_el_funcionamiento_del_sistema <<Malicious Goal>>
+usecase (Extraer información masivamente sin autorizacion) as Extraer_informaci_n_masivamente_sin_autorizacion <<Malicious Goal>>
+usecase (Saturar una plataforma con muchos reportes) as Saturar_una_plataforma_con_muchos_reportes <<Malicious Goal>>
+usecase (Supervisar los abusos y decidir las sanciones) as Supervisar_los_abusos_y_decidir_las_sanciones <<Goal>>
+usecase (Contribuir sin ser bloqueado injustamente) as Contribuir_sin_ser_bloqueado_injustamente <<Goal>>
+usecase (Consultar reportes fiables sin interrupciones) as Consultar_reportes_fiables_sin_interrupciones <<Goal>>
+Usuario_Consumidor -- Consultar_reportes_fiables_sin_interrupciones
+Usuario_Colaborador -- Contribuir_sin_ser_bloqueado_injustamente
+Usuario_Administrador -- Supervisar_los_abusos_y_decidir_las_sanciones
+Usuario_Consumidor ..> Servidor_Web : depende: uso normal sin bloqueos
+Usuario_Colaborador ..> Servidor_Web : depende: contribuciones sin bloqueos injustos
+Usuario_Administrador ..> Servidor_Web : depende: alertas de actividad sospechosa
+Servidor_Web ..> Usuario_Administrador : depende: decisión sobre las sanciones
+Detectar_y_limitar_comportamientos_abusivos -- Servidor_Web
+Detectar_y_limitar_comportamientos_abusivos ..> RF1_Limitar_peticiones_por_usuario_e_IP : AND
+Detectar_y_limitar_comportamientos_abusivos ..> RF2_Limitar_intentos_fallidos_de_inicio_de_sesi_n : AND
+Detectar_y_limitar_comportamientos_abusivos ..> RF3_Detectar_reportes_duplicados_y_valoraciones_coordinadas : AND
+Detectar_y_limitar_comportamientos_abusivos ..> RF4_Registrar_la_actividad_sospechosa : AND
+Detectar_y_limitar_comportamientos_abusivos ..> RF5_Aplicar_y_levantar_sanciones_temporales : AND
+Saturar_una_plataforma_con_muchos_reportes ..> RF1_Limitar_peticiones_por_usuario_e_IP : threatens
+Extraer_informaci_n_masivamente_sin_autorizacion ..> RF1_Limitar_peticiones_por_usuario_e_IP : threatens
+Interrumpir_el_funcionamiento_del_sistema ..> RF1_Limitar_peticiones_por_usuario_e_IP : threatens
+Adivinar_contrase_as_o_descubrir_qu__usuarios_existen ..> RF2_Limitar_intentos_fallidos_de_inicio_de_sesi_n : threatens
+Provocar_el_bloqueo_de_usuarios_leg_timos ..> RF2_Limitar_intentos_fallidos_de_inicio_de_sesi_n : threatens
+Realizar_validaciones_falsas ..> RF3_Detectar_reportes_duplicados_y_valoraciones_coordinadas : threatens
+Eludir_los_controles_y_borrar_su_rastro ..> RF4_Registrar_la_actividad_sospechosa : threatens
+Spammer -- Saturar_una_plataforma_con_muchos_reportes
+Scrapper_Malicioso -- Extraer_informaci_n_masivamente_sin_autorizacion
+Atacante_de_la_Plataforma -- Interrumpir_el_funcionamiento_del_sistema
+Atacante_de_la_Plataforma -- Adivinar_contrase_as_o_descubrir_qu__usuarios_existen
+Saboteador -- Provocar_el_bloqueo_de_usuarios_leg_timos
+Manipulador_de_reputaci_n -- Realizar_validaciones_falsas
+Atacante_de_la_Plataforma -- Eludir_los_controles_y_borrar_su_rastro
+MM1_L_mites_por_usuario_e_IP_con_contadores_compartidos ..> Saturar_una_plataforma_con_muchos_reportes : mitigates
+MM1_L_mites_por_usuario_e_IP_con_contadores_compartidos ..> Extraer_informaci_n_masivamente_sin_autorizacion : mitigates
+MM1_L_mites_por_usuario_e_IP_con_contadores_compartidos ..> Interrumpir_el_funcionamiento_del_sistema : mitigates
+MM2_Bloqueo_temporal_por_usuario_e_IP_sin_revelar_si_la_cuenta_existe ..> Adivinar_contrase_as_o_descubrir_qu__usuarios_existen : mitigates
+MM2_Bloqueo_temporal_por_usuario_e_IP_sin_revelar_si_la_cuenta_existe ..> Provocar_el_bloqueo_de_usuarios_leg_timos : mitigates
+MM3_Sanciones_autom_ticas_solo_temporales_y_reversibles_por_el_administrador ..> Provocar_el_bloqueo_de_usuarios_leg_timos : mitigates
+MM4_Detectar_valoraciones_coordinadas_y_ponderarlas_por_confianza ..> Realizar_validaciones_falsas : mitigates
+MM5_Controles_tambi_n_en_la_base_de_datos__sin_confiar_en_cabeceras_del_cliente ..> Eludir_los_controles_y_borrar_su_rastro : mitigates
+MM6_Registro_de_seguridad_inmodificable_y_con_datos_m_nimos ..> Eludir_los_controles_y_borrar_su_rastro : mitigates
+@enduml

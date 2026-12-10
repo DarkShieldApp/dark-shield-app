@@ -147,11 +147,9 @@ export async function authorize(
     data: report,
     error: reportError,
     status: reportStatus,
-  } = await client
-    .from('reports')
-    .select('id')
-    .eq('id', canonicalReportId)
-    .maybeSingle();
+  } = await client.rpc('abuse_report_exists', {
+    report_key: canonicalReportId,
+  });
   if (reportError) {
     checkReadError(reportError, reportStatus);
 
@@ -161,7 +159,7 @@ export async function authorize(
       'No se pudo comprobar el reporte.',
     );
   }
-  if (!report) throw notFound;
+  if (report !== true) throw notFound;
 
   return { client, userId, reportId: canonicalReportId };
 }

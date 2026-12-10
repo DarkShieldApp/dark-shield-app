@@ -2,6 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 vi.mock('server-only', () => ({}));
+vi.mock('../../src/server/anti-abuse', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/server/anti-abuse')>()),
+  publicReadGuard: async () => null,
+}));
 
 import { GET } from '../../src/app/api/reports/route';
 import * as supabaseServer from '../../src/server/supabase';
@@ -219,9 +223,8 @@ function storedReport(
 }
 
 function useClient(client: SupabaseClient) {
-  vi.spyOn(supabaseServer, 'createServerSecretClient').mockReturnValue(client);
   return vi
-    .spyOn(supabaseServer, 'createServerSupabaseClient')
+    .spyOn(supabaseServer, 'createServerSecretClient')
     .mockReturnValue(client);
 }
 
@@ -275,7 +278,9 @@ describe('HU01-FL-01 — la consulta es de solo lectura', () => {
     expect(writes.update).not.toHaveBeenCalled();
     expect(writes.upsert).not.toHaveBeenCalled();
     expect(writes.delete).not.toHaveBeenCalled();
-    expect(from.mock.calls.every(([table]) => table === 'reports')).toBe(true);
+    expect(
+      from.mock.calls.every(([table]) => table === 'abuse_readable_reports'),
+    ).toBe(true);
     expect(
       rpc.mock.calls.every(([fn]) => fn === 'report_credibility_inputs'),
     ).toBe(true);

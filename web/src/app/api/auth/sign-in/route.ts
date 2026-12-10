@@ -1,6 +1,10 @@
+import { guardedSignIn } from '../../../../server/anti-abuse';
 import { PRIVATE_HEADERS as responseHeaders } from '../../../../server/http';
 import { SupabaseConfigurationError } from '../../../../lib/supabase/config';
-import { normalizeUsername } from '../../../../lib/auth/username';
+import {
+  isEmailIdentifier,
+  normalizeUsername,
+} from '../../../../lib/auth/username';
 import { authenticateUsername } from '../../../../server/username-auth';
 
 export const runtime = 'nodejs';
@@ -68,17 +72,22 @@ export async function POST(request: Request) {
     return errorResponse(400, 'INVALID_REQUEST', 'La solicitud no es válida.');
   }
 
-  const username = normalizeUsername(body.username);
-  if (!username) {
-    return errorResponse(
-      401,
-      'INVALID_CREDENTIALS',
-      'No se pudo iniciar sesión.',
-    );
-  }
-
+  const rawIdentifier = body.username.trim();
+  const username =
+    isEmailIdentifier(rawIdentifier) && rawIdentifier.length <= 254
+      ? rawIdentifier.toLowerCase()
+      : normalizeUsername(rawIdentifier);
   try {
-    const session = await authenticateUsername(username, body.password);
+    const password = body.password;
+    const session = await guardedSignIn(
+      request,
+      username ?? rawIdentifier.toLowerCase(),
+      () =>
+        username
+          ? authenticateUsername(username, password)
+          : Promise.resolve(null),
+    );
+    if (session instanceof Response) return session;
     if (!session) {
       return errorResponse(
         401,

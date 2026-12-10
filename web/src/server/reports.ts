@@ -1,4 +1,5 @@
 import 'server-only';
+import { abuseCode, abuseMessage, abuseStatus } from './anti-abuse';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
@@ -18,10 +19,7 @@ import {
   isAuthUnavailable,
   verifyBearer,
 } from './session';
-import {
-  createServerSecretClient,
-  createServerSupabaseClient,
-} from './supabase';
+import { createServerSecretClient } from './supabase';
 
 import {
   normalizeReportTarget,
@@ -174,6 +172,9 @@ export async function createReport(
     host: target.targetHost,
     domain_name: target.registrableDomain,
   });
+  const denied = abuseCode(data);
+  if (denied)
+    throw new ReportApiError(abuseStatus(denied), denied, abuseMessage(denied));
   if (saveError?.code === '42501')
     throw new ReportApiError(
       403,
@@ -251,10 +252,10 @@ export async function queryReports(
   options: QueryReportsOptions = {},
 ): Promise<ReportQueryResult> {
   const query = parseAndValidateQueryParams(rawParams);
-  const client = injectedClient ?? createServerSupabaseClient();
+  const client = injectedClient ?? createServerSecretClient();
 
   let dbQuery = client
-    .from('reports')
+    .from('abuse_readable_reports')
     .select('id, title, description, pattern_type, page_key, created_at')
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
@@ -307,7 +308,7 @@ export async function queryReports(
   }));
   const items = await attachCredibility(
     baseItems,
-    injectedClient,
+    client,
     options.logError ?? ((message) => console.error(message)),
   );
 

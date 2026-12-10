@@ -126,7 +126,7 @@ reset role;
 update public.profiles set trust_level=40 where id='08f00000-0000-4000-8000-000000000002';
 update public.profiles set role_code='collaborator' where id='08f00000-0000-4000-8000-000000000002';
 set local role authenticated;
-select lives_ok($$select public.submit_report_assessment('08f00000-0000-4000-8000-000000000003','invalidate', current_setting('test.assessment_revision')::uuid)$$,'collaborator can submit with the effective permission');
+select lives_ok($$select public.submit_report_assessment('08f00000-0000-4000-8000-000000000003','validate', current_setting('test.assessment_revision')::uuid)$$,'collaborator can submit with the effective permission');
 reset role;
 delete from public.role_permissions where role_code='collaborator' and permission_code='assessments.submit';
 set local role authenticated;
@@ -142,7 +142,7 @@ select throws_ok($$select public.submit_report_assessment('08f00000-0000-4000-80
 reset role;
 update public.profiles set role_code='admin' where id='08f00000-0000-4000-8000-000000000002';
 set local role authenticated;
-select lives_ok($$select public.submit_report_assessment('08f00000-0000-4000-8000-000000000003','invalidate', current_setting('test.assessment_revision')::uuid)$$,'admin can submit with the effective permission');
+select lives_ok($$select public.submit_report_assessment('08f00000-0000-4000-8000-000000000003','validate', current_setting('test.assessment_revision')::uuid)$$,'admin can submit with the effective permission');
 reset role;
 delete from public.role_permissions where role_code='admin' and permission_code='assessments.submit';
 set local role authenticated;

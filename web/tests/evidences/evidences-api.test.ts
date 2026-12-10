@@ -447,10 +447,12 @@ describe('permiso evidences.add (HU-06/CA1)', () => {
 
     expect(run.uploads.calls.rpc).toEqual([
       { name: 'my_permissions', args: undefined },
+      { name: 'abuse_report_exists', args: { report_key: REPORT } },
       { name: 'my_evidence_count', args: { report: REPORT } },
     ]);
     expect(run.confirm.calls.rpc).toEqual([
       { name: 'my_permissions', args: undefined },
+      { name: 'abuse_report_exists', args: { report_key: REPORT } },
       expect.objectContaining({ name: 'confirm_verified_evidence' }),
     ]);
     expect(run.uploads.calls.signedUploads).toHaveLength(1);
@@ -470,7 +472,9 @@ describe('permiso evidences.add (HU-06/CA1)', () => {
         options,
       ),
     ).resolves.toEqual({ items: [], nextCursor: null });
-    expect(calls.rpc).toEqual([]);
+    expect(calls.rpc).toEqual([
+      { name: 'abuse_report_exists', args: { report_key: REPORT } },
+    ]);
   });
 });
 
@@ -975,6 +979,22 @@ describe('paso 3: recálculo de la credibilidad (HU-06/T5)', () => {
     };
   };
 
+  it.each(['RATE_LIMITED', 'WRITE_SUSPENDED'] as const)(
+    'T2 T7 RF1 HU23 evidence returns 429 and compensates storage: %s',
+    async (abuseDenial) => {
+      const recalculate = vi.fn<Recalculate>();
+      const { context, run } = confirmWith({ abuseDenial }, recalculate);
+      const result = await runEvidenceOperation(201, run, vi.fn());
+      expect(result.status).toBe(429);
+      expect(result.body).toMatchObject({ error: { code: abuseDenial } });
+      expect(context.calls.inserted).toHaveLength(0);
+      expect(context.calls.removed.flat()).toEqual(
+        expect.arrayContaining([rawPath, finalPath]),
+      );
+      expect(recalculate).not.toHaveBeenCalled();
+    },
+  );
+
   it('recalcula una vez, tras registrar la evidencia, con evidence_added y su id', async () => {
     const seen: { inserted: number; removed: string[][] }[] = [];
     const recalculate = vi.fn<Recalculate>();
@@ -1010,6 +1030,7 @@ describe('paso 3: recálculo de la credibilidad (HU-06/T5)', () => {
 
     expect(context.calls.rpc).toEqual([
       { name: 'my_permissions', args: undefined },
+      { name: 'abuse_report_exists', args: { report_key: REPORT } },
       expect.objectContaining({ name: 'confirm_verified_evidence' }),
       { name: 'report_credibility_inputs', args: { report_ids: [REPORT] } },
     ]);

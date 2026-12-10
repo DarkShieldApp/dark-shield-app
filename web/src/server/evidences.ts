@@ -1,4 +1,5 @@
 import 'server-only';
+import { abuseCode, abuseMessage, abuseStatus } from './anti-abuse';
 
 import { createHash, randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -390,6 +391,13 @@ export async function confirmEvidence(
       digest: createHash('sha256').update(cleaned).digest('hex'),
     },
   );
+  const denied = abuseCode(row);
+  if (denied) {
+    await removeObjects(writer, [finalPath], logError);
+    throw await fail(
+      new EvidenceApiError(abuseStatus(denied), denied, abuseMessage(denied)),
+    );
+  }
   if (insertError || !row) {
     const { code, message } = (insertError ?? {}) as {
       code?: string;

@@ -70,7 +70,7 @@ describe('autenticación por nombre de usuario', () => {
     });
   });
 
-  it('no intenta autenticar con un perfil inexistente', async () => {
+  it('usa verificación ficticia sin devolver sesión para perfil inexistente', async () => {
     adminClient.rpc.mockResolvedValueOnce({
       data: null,
       error: null,
@@ -80,10 +80,13 @@ describe('autenticación por nombre de usuario', () => {
       authenticateUsername('desconocido', 'password'),
     ).resolves.toBeNull();
     expect(adminClient.auth.admin.getUserById).not.toHaveBeenCalled();
-    expect(publicClient.auth.signInWithPassword).not.toHaveBeenCalled();
+    expect(publicClient.auth.signInWithPassword).toHaveBeenCalledWith({
+      email: expect.stringMatching(/^missing-.*@invalid\.invalid$/),
+      password: 'password',
+    });
   });
 
-  it('no intenta autenticar con un perfil inactivo', async () => {
+  it('usa verificación ficticia sin devolver sesión para perfil inactivo', async () => {
     adminClient.rpc.mockResolvedValueOnce({
       data: null,
       error: null,
@@ -93,7 +96,10 @@ describe('autenticación por nombre de usuario', () => {
       authenticateUsername('ejemplo', 'password'),
     ).resolves.toBeNull();
     expect(adminClient.auth.admin.getUserById).not.toHaveBeenCalled();
-    expect(publicClient.auth.signInWithPassword).not.toHaveBeenCalled();
+    expect(publicClient.auth.signInWithPassword).toHaveBeenCalledWith({
+      email: expect.stringMatching(/^missing-.*@invalid\.invalid$/),
+      password: 'password',
+    });
   });
 
   it('no devuelve sesión si la contraseña falla o falta confirmar el correo', async () => {
