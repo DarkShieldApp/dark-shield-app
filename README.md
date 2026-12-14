@@ -2,7 +2,7 @@
 
 Dark-Shield permite consultar posibles _dark patterns_ de una página o dominio y contrastar los reportes con evidencias y valoraciones de la comunidad. La consulta es pública. Con una cuenta activa se puede colaborar según los permisos del perfil. La credibilidad expresa el respaldo disponible y puede cambiar.
 
-El incremento del Sprint 1 comprende HU-14 (roles y permisos), HU-11 (cuentas y sesión), HU-05 (alta de reportes), HU-06 (evidencias), HU-10 (confianza), HU-01 (consulta), HU-08 (valoraciones) y HU-09 (credibilidad). La [web y su API](web/README.md) utilizan [Supabase](supabase/README.md). La [extensión](extension/README.md) ofrece un popup de prototipo. El detalle completo de reportes, la moderación, los avisos de navegación y el apoyo de IA pertenecen a historias posteriores.
+El incremento del Sprint 1 comprende HU-14 (roles y permisos), HU-11 (cuentas y sesión), HU-05 (alta de reportes), HU-06 (evidencias), HU-10 (confianza), HU-01 (consulta), HU-08 (valoraciones) y HU-09 (credibilidad). La [web y su API](web/README.md) utilizan [Supabase](supabase/README.md). La [extensión](extension/README.md) ofrece un popup de prototipo. El detalle completo de reportes, la moderación, y los avisos de navegación pertenecen a historias posteriores. La Práctica 11 añade una [ayuda de IA para estructurar reportes](docs/ai/practica-11-integracion-ia.md) (HU-12), opcional y configurable con `DEEPSEEK_API_KEY`.
 
 ## Arranque local
 

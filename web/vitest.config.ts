@@ -4,7 +4,10 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts'],
-    exclude: ['tests/integration/assessments-e2e.test.ts'],
+    exclude: [
+      'tests/integration/assessments-e2e.test.ts',
+      'tests/integration/prompt-comparison.test.ts',
+    ],
     setupFiles: ['tests/setup.ts'],
     passWithNoTests: false,
     clearMocks: true,

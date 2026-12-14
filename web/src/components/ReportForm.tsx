@@ -2,6 +2,8 @@
 
 import { useState, useRef, type FormEvent } from 'react';
 import { ReportFormFields } from './ReportFormFields';
+import { ReportAssistPanel } from './ReportAssistPanel';
+import type { ReportAssistSuggestion } from '../lib/reports/assist';
 import {
   validateReportField,
   validateReportForm,
@@ -180,6 +182,38 @@ export function ReportForm({
     }
   }
 
+  /** HU-12: el borrador de la IA rellena el formulario, que sigue siendo editable. */
+  function handleApplySuggestion(suggestion: ReportAssistSuggestion) {
+    const next: ReportFormInput = {
+      ...values,
+      category: suggestion.category,
+      title: suggestion.title,
+      description: suggestion.description,
+      stepsToReproduce: suggestion.stepsToReproduce,
+    };
+    setValues(next);
+    setServerError(null);
+    const fields: ReportFieldName[] = [
+      'category',
+      'title',
+      'description',
+      'stepsToReproduce',
+    ];
+    setErrors((prev) => {
+      const updated = { ...prev };
+      for (const field of fields) {
+        const message = validateReportField(field, next[field]);
+        if (message) updated[field] = message;
+        else delete updated[field];
+      }
+      return updated;
+    });
+    setTouched((prev) => ({
+      ...prev,
+      ...Object.fromEntries(fields.map((field) => [field, true])),
+    }));
+  }
+
   function handleReset() {
     setValues(INITIAL_VALUES);
     setErrors({});
@@ -234,6 +268,13 @@ export function ReportForm({
           {serverError}
         </div>
       )}
+
+      <ReportAssistPanel
+        targetUrl={values.targetUrl}
+        accessToken={session?.access_token ?? null}
+        disabled={isSubmitting || !allowed}
+        onApply={handleApplySuggestion}
+      />
 
       <ReportFormFields
         {...{ values, errors, handleFieldChange, handleFieldBlur }}
