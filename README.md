@@ -19,4 +19,4 @@ Copia `web/.env.example` a `web/.env` y completa los tres valores con las claves
 
 `npm run check` comprueba formato, lint, tipos y compilación. `npm run test:coverage` mide la cobertura por archivo. El [manual de pruebas](docs/testing.md) explica cómo verificar PostgreSQL, Auth, Storage y los recorridos de navegador.
 
-Consulta el [índice documental](docs/README.md), las [normas de contribución](CONTRIBUTING.md), el [código de conducta](CODE_OF_CONDUCT.md) y el [procedimiento de seguridad](SECURITY.md). El código se distribuye bajo [Apache License 2.0](LICENSE). La [estrategia de apertura](docs/open-source/open-source-launch-plan.md) recoge las condiciones de la publicación formal prevista en la asignatura.
+Consulta el [índice documental](docs/README.md), los [informes de las prácticas](docs/practicas/README.md), las [normas de contribución](CONTRIBUTING.md), el [código de conducta](CODE_OF_CONDUCT.md) y el [procedimiento de seguridad](SECURITY.md). El código se distribuye bajo [Apache License 2.0](LICENSE). La [estrategia de apertura](docs/open-source/open-source-launch-plan.md) recoge las condiciones de la publicación formal prevista en la asignatura.

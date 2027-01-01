@@ -1,0 +1,84 @@
+@startuml
+class RateLimiting <<securitypattern>> {
+	 objetivo: string
+	 ambito: string
+	 maxRequests: int
+	 windowSeconds: int
+	 blockDuration: int
+}
+class ManipulacionValoraciones <<threat>> {
+}
+class DoS <<threat>> {
+}
+class P1 <<securityproperty>> {
+	 descripcion: string = Contar acciones por identidad dentro de la ventana
+}
+class P2 <<securityproperty>> {
+	 descripcion: string = Sobre el umbral se rechaza (HTTP 429)
+}
+class P3 <<securityproperty>> {
+	 descripcion: string = Bajo el umbral no se bloquea el uso legitimo
+}
+class P4 <<securityproperty>> {
+	 descripcion: string = Se detecta contenido duplicado
+}
+class P5 <<securityproperty>> {
+	 descripcion: string = Votos coordinados se marcan como sospechosos
+}
+class P6 <<securityproperty>> {
+	 descripcion: string = Eventos sospechosos se registran para revision del admin
+}
+class P7 <<securityproperty>> {
+	 descripcion: string = Restricciones temporales; sin sancion irreversible sin admin
+}
+class SpamReportes <<threat>> {
+}
+class Scraping <<threat>> {
+}
+class T1 <<securitytest>> {
+	 accion: string = Realizar varias acciones con la misma identidad (usuario, IP o API key) dentro de windowSeconds
+	 resultadoEsperado: string = El contador de esa identidad coincide con las acciones realizadas en la ventana y se reinicia al expirar windowSeconds
+}
+class T2 <<securitytest>> {
+	 accion: string = Superar maxRequests con la misma identidad dentro de windowSeconds
+	 resultadoEsperado: string = Las peticiones por encima del umbral se rechazan con HTTP 429 y la identidad queda limitada durante blockDuration
+}
+class T3 <<securitytest>> {
+	 accion: string = Realizar menos acciones que maxRequests dentro de windowSeconds con una identidad legitima
+	 resultadoEsperado: string = Todas las peticiones se procesan con normalidad, sin HTTP 429 ni bloqueo
+}
+class T4 <<securitytest>> {
+	 accion: string = Enviar repetidamente el mismo reporte o valoracion (contenido identico) desde la misma identidad
+	 resultadoEsperado: string = El contenido duplicado se detecta y no se registra como un reporte o valoracion nuevo
+}
+class T5 <<securitytest>> {
+	 accion: string = Emitir valoraciones coordinadas sobre un mismo objetivo desde varias cuentas en un intervalo corto
+	 resultadoEsperado: string = Las valoraciones implicadas se marcan como sospechosas
+}
+class T6 <<securitytest>> {
+	 accion: string = Provocar un evento sospechoso (superar el umbral, duplicar contenido o votar de forma coordinada)
+	 resultadoEsperado: string = El evento queda registrado en el log de seguridad y aparece pendiente de revision por el administrador
+}
+class T7 <<securitytest>> {
+	 accion: string = Provocar un bloqueo automatico y esperar a que transcurra blockDuration
+	 resultadoEsperado: string = El bloqueo se levanta automaticamente y ninguna sancion irreversible (baneo o borrado) se aplica sin decision del administrador
+}
+RateLimiting -- ManipulacionValoraciones : mitigates
+RateLimiting -- DoS : mitigates
+RateLimiting -- P1 : defines
+RateLimiting -- P2 : defines
+RateLimiting -- P3 : defines
+RateLimiting -- P4 : defines
+RateLimiting -- P5 : defines
+RateLimiting -- P6 : defines
+RateLimiting -- P7 : defines
+RateLimiting -- SpamReportes : mitigates
+RateLimiting -- Scraping : mitigates
+P1 -- T1 : verifiedBy
+P2 -- T2 : verifiedBy
+P3 -- T3 : verifiedBy
+P4 -- T4 : verifiedBy
+P5 -- T5 : verifiedBy
+P6 -- T6 : verifiedBy
+P7 -- T7 : verifiedBy
+@enduml
